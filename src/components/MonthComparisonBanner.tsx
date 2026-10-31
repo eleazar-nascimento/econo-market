@@ -27,25 +27,28 @@ export function MonthComparisonBanner({
         backgroundColor: '#FFFFFF',
         borderColor: '#E2E8F0',
         borderWidth: 1,
-        borderRadius: 20,
-        padding: 16,
-        marginBottom: 16,
+        borderRadius: 18,
+        padding: 14,
+        marginBottom: 14,
       }}
     >
+      {/* Topo do Card: Título + Pílula de Variação com quebra responsiva */}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
+          flexWrap: 'wrap',
+          gap: 8,
           marginBottom: 12,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', flexShrink: 1 }}>
           <View
             style={{
-              width: 32,
-              height: 32,
-              borderRadius: 16,
+              width: 30,
+              height: 30,
+              borderRadius: 10,
               backgroundColor: '#ECFDF5',
               borderColor: '#D1FAE5',
               borderWidth: 1,
@@ -54,26 +57,28 @@ export function MonthComparisonBanner({
               marginRight: 8,
             }}
           >
-            <DollarSign size={18} color="#059669" />
+            <DollarSign size={16} color="#059669" />
           </View>
           <Text
+            numberOfLines={1}
             style={{
               color: '#0F172A',
-              fontSize: 17,
+              fontSize: 15,
               fontFamily: 'SpaceGrotesk_700Bold',
+              flexShrink: 1,
             }}
           >
             Comparativo Mensal
           </Text>
         </View>
 
-        {hasComparison && (
+        {hasComparison ? (
           <View
             style={{
               flexDirection: 'row',
               alignItems: 'center',
-              paddingHorizontal: 10,
-              paddingVertical: 4,
+              paddingHorizontal: 9,
+              paddingVertical: 3,
               borderRadius: 999,
               borderWidth: 1,
               backgroundColor: isCheaper ? '#ECFDF5' : '#FEF2F2',
@@ -81,11 +86,12 @@ export function MonthComparisonBanner({
             }}
           >
             {isCheaper ? (
-              <TrendingDown size={14} color="#059669" />
+              <TrendingDown size={13} color="#059669" />
             ) : (
-              <TrendingUp size={14} color="#DC2626" />
+              <TrendingUp size={13} color="#DC2626" />
             )}
             <Text
+              numberOfLines={1}
               style={{
                 fontSize: 11,
                 fontFamily: 'SpaceGrotesk_700Bold',
@@ -97,25 +103,45 @@ export function MonthComparisonBanner({
               {isCheaper ? 'mais econômico' : 'mais caro'}
             </Text>
           </View>
+        ) : (
+          <View
+            style={{
+              paddingHorizontal: 9,
+              paddingVertical: 3,
+              borderRadius: 999,
+              backgroundColor: '#F1F5F9',
+            }}
+          >
+            <Text
+              style={{
+                fontSize: 11,
+                fontFamily: 'SpaceGrotesk_600SemiBold',
+                color: '#64748B',
+              }}
+            >
+              Sem mês anterior
+            </Text>
+          </View>
         )}
       </View>
 
+      {/* Grade de 3 Colunas 100% Responsiva (nunca encavala em 320px+) */}
       <View
         style={{
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
-          paddingTop: 12,
+          paddingTop: 10,
           borderTopWidth: 1,
           borderTopColor: '#F1F5F9',
         }}
       >
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, paddingRight: 4 }}>
           <Text
             numberOfLines={1}
             style={{
               color: '#64748B',
-              fontSize: 11,
+              fontSize: 10,
               fontFamily: 'SpaceGrotesk_600SemiBold',
               textTransform: 'uppercase',
             }}
@@ -123,9 +149,12 @@ export function MonthComparisonBanner({
             {currentMonthName}
           </Text>
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
             style={{
               color: '#0F172A',
-              fontSize: 18,
+              fontSize: 16,
               fontFamily: 'SpaceGrotesk_700Bold',
               marginTop: 2,
             }}
@@ -136,19 +165,19 @@ export function MonthComparisonBanner({
 
         <View
           style={{
-            height: 32,
+            height: 28,
             width: 1,
             backgroundColor: '#E2E8F0',
-            marginHorizontal: 8,
+            marginHorizontal: 6,
           }}
         />
 
-        <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, paddingHorizontal: 4 }}>
           <Text
             numberOfLines={1}
             style={{
               color: '#64748B',
-              fontSize: 11,
+              fontSize: 10,
               fontFamily: 'SpaceGrotesk_600SemiBold',
               textTransform: 'uppercase',
             }}
@@ -156,9 +185,12 @@ export function MonthComparisonBanner({
             {previousMonthName}
           </Text>
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
             style={{
               color: '#475569',
-              fontSize: 18,
+              fontSize: 16,
               fontFamily: 'SpaceGrotesk_600SemiBold',
               marginTop: 2,
             }}
@@ -169,18 +201,19 @@ export function MonthComparisonBanner({
 
         <View
           style={{
-            height: 32,
+            height: 28,
             width: 1,
             backgroundColor: '#E2E8F0',
-            marginHorizontal: 8,
+            marginHorizontal: 6,
           }}
         />
 
-        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+        <View style={{ flex: 1, alignItems: 'flex-end', paddingLeft: 4 }}>
           <Text
+            numberOfLines={1}
             style={{
               color: '#64748B',
-              fontSize: 11,
+              fontSize: 10,
               fontFamily: 'SpaceGrotesk_600SemiBold',
               textTransform: 'uppercase',
             }}
@@ -188,15 +221,23 @@ export function MonthComparisonBanner({
             Diferença
           </Text>
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.75}
             style={{
-              fontSize: 18,
+              fontSize: 16,
               fontFamily: 'SpaceGrotesk_700Bold',
               marginTop: 2,
-              color: isCheaper ? '#059669' : '#DC2626',
+              color: !hasComparison
+                ? '#64748B'
+                : isCheaper
+                ? '#059669'
+                : '#DC2626',
             }}
           >
-            {diff > 0 ? '+' : ''}
-            {formatCurrencyBRL(diff)}
+            {!hasComparison
+              ? 'R$ 0,00'
+              : `${diff > 0 ? '+' : ''}${formatCurrencyBRL(diff)}`}
           </Text>
         </View>
       </View>

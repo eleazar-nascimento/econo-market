@@ -81,11 +81,12 @@ interface ShoppingState {
   setSelectedPurchase: (purchase: HistoricalPurchase | null) => void;
 
   // Registros Históricos de Meses e Compras
+  isDemoData: boolean;
   months: MonthRecord[];
   purchases: HistoricalPurchase[];
   trackedProducts: TrackedProductPrice[];
 
-  // Ações da Lista
+  // Ações da Lista e Banco de Dados
   toggleCheck: (id: string) => void;
   addItem: (item: Omit<ShoppingItemUI, 'id' | 'isChecked'>) => void;
   removeItem: (id: string) => void;
@@ -93,6 +94,8 @@ interface ShoppingState {
   importScannedInvoice: (result: ScannedInvoiceResult) => void;
   clonePreviousMonthList: () => void;
   cloneSpecificMonthList: (monthId: string) => void;
+  resetAllData: () => void;
+  restoreDemoData: () => void;
 
   // Getters & Métricas
   getCurrentTotal: () => number;
@@ -522,6 +525,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   selectedPurchase: null,
   setSelectedPurchase: (purchase) => set({ selectedPurchase: purchase }),
 
+  isDemoData: true,
   months: MONTHS_DATA,
   purchases: PURCHASES_DATA,
   trackedProducts: TRACKED_PRODUCTS_DATA,
@@ -536,22 +540,56 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
   addItem: (newItem) => {
     const id = Date.now().toString();
-    set((state) => ({
-      items: [
+    set((state) => {
+      const updatedItems = [
         {
           ...newItem,
           id,
           isChecked: false,
         },
         ...state.items,
-      ],
-    }));
+      ];
+      const newTotal = updatedItems.reduce(
+        (acc, i) => acc + i.quantity * i.price,
+        0
+      );
+      const updatedMonths = state.months.map((m) =>
+        m.id === '2026-11'
+          ? {
+              ...m,
+              totalAmount: Math.round(newTotal * 100) / 100,
+              itemsCount: updatedItems.length,
+            }
+          : m
+      );
+      return {
+        items: updatedItems,
+        months: updatedMonths,
+      };
+    });
   },
 
   removeItem: (id: string) => {
-    set((state) => ({
-      items: state.items.filter((item) => item.id !== id),
-    }));
+    set((state) => {
+      const updatedItems = state.items.filter((item) => item.id !== id);
+      const newTotal = updatedItems.reduce(
+        (acc, i) => acc + i.quantity * i.price,
+        0
+      );
+      const updatedMonths = state.months.map((m) =>
+        m.id === '2026-11'
+          ? {
+              ...m,
+              totalAmount: Math.round(newTotal * 100) / 100,
+              itemsCount: updatedItems.length,
+            }
+          : m
+      );
+      return {
+        items: updatedItems,
+        months: updatedMonths,
+      };
+    });
   },
 
   clearChecked: () => {
@@ -561,9 +599,10 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   },
 
   importScannedInvoice: (result: ScannedInvoiceResult) => {
+    const currentMonthId = get().selectedMonthId || '2026-11';
     const newPurchase: HistoricalPurchase = {
       id: `purchase-${Date.now()}`,
-      monthId: get().selectedMonthId,
+      monthId: currentMonthId,
       storeName: result.storeName,
       date: result.date,
       total: result.totalAmount,
@@ -594,10 +633,39 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       category: 'Nota Fiscal',
     }));
 
-    set((state) => ({
-      items: [...convertedItems, ...state.items],
-      purchases: [newPurchase, ...state.purchases],
-    }));
+    set((state) => {
+      const updatedItems = [...convertedItems, ...state.items];
+      const newTotal = updatedItems.reduce(
+        (acc, i) => acc + i.quantity * i.price,
+        0
+      );
+      const updatedMonths = state.months.map((m) =>
+        m.id === currentMonthId
+          ? {
+              ...m,
+              totalAmount: Math.round(newTotal * 100) / 100,
+              itemsCount: updatedItems.length,
+              categoriesBreakdown:
+                m.categoriesBreakdown.length > 0
+                  ? m.categoriesBreakdown
+                  : [
+                      {
+                        name: 'Nota Fiscal',
+                        amount: Math.round(newTotal * 100) / 100,
+                        percent: 100,
+                        color: '#059669',
+                      },
+                    ],
+            }
+          : m
+      );
+
+      return {
+        items: updatedItems,
+        purchases: [newPurchase, ...state.purchases],
+        months: updatedMonths,
+      };
+    });
   },
 
   clonePreviousMonthList: () => {
@@ -632,6 +700,49 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     }
   },
 
+  resetAllData: () => {
+    const emptyCurrentMonth: MonthRecord = {
+      id: '2026-11',
+      label: 'Novembro / 2026',
+      shortLabel: 'Nov',
+      monthIndex: 11,
+      year: 2026,
+      totalAmount: 0,
+      status: 'active',
+      itemsCount: 0,
+      savingsVsPrevious: 0,
+      categoriesBreakdown: [],
+    };
+
+    set({
+      isDemoData: false,
+      selectedMonthId: '2026-11',
+      comparisonMonthAId: '2026-11',
+      comparisonMonthBId: '2026-11',
+      items: [],
+      previousMonthTotal: 0,
+      selectedPurchase: null,
+      months: [emptyCurrentMonth],
+      purchases: [],
+      trackedProducts: [],
+    });
+  },
+
+  restoreDemoData: () => {
+    set({
+      isDemoData: true,
+      selectedMonthId: '2026-11',
+      comparisonMonthAId: '2026-11',
+      comparisonMonthBId: '2026-10',
+      items: INITIAL_ITEMS,
+      previousMonthTotal: 312.40,
+      selectedPurchase: null,
+      months: MONTHS_DATA,
+      purchases: PURCHASES_DATA,
+      trackedProducts: TRACKED_PRODUCTS_DATA,
+    });
+  },
+
   getCurrentTotal: () => {
     return get().items.reduce((acc, item) => acc + item.quantity * item.price, 0);
   },
@@ -658,6 +769,20 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
   getMonthlyAverages: () => {
     const months = get().months;
+    if (months.length === 0) {
+      const fallback: MonthRecord = {
+        id: '2026-11',
+        label: 'Novembro / 2026',
+        shortLabel: 'Nov',
+        monthIndex: 11,
+        year: 2026,
+        totalAmount: 0,
+        status: 'active',
+        itemsCount: 0,
+        categoriesBreakdown: [],
+      };
+      return { average: 0, lowestMonth: fallback, highestMonth: fallback };
+    }
     const total = months.reduce((acc, m) => acc + m.totalAmount, 0);
     const average = total / months.length;
 

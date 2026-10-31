@@ -5,6 +5,7 @@ import {
   TouchableOpacity,
   ActivityIndicator,
   Alert,
+  ScrollView,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -114,9 +115,9 @@ export default function ScannerScreen() {
       {/* Cabeçalho */}
       <View
         style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: 14,
+          paddingHorizontal: 16,
+          paddingTop: 10,
+          paddingBottom: 12,
           borderBottomWidth: 1,
           borderBottomColor: '#E2E8F0',
           backgroundColor: '#FFFFFF',
@@ -125,7 +126,7 @@ export default function ScannerScreen() {
         <Text
           style={{
             color: '#047857',
-            fontSize: 12,
+            fontSize: 11,
             fontFamily: 'SpaceGrotesk_700Bold',
             textTransform: 'uppercase',
             letterSpacing: 0.8,
@@ -134,9 +135,11 @@ export default function ScannerScreen() {
           Digitalização Inteligente
         </Text>
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
           style={{
             color: '#0F172A',
-            fontSize: 22,
+            fontSize: 21,
             fontFamily: 'SpaceGrotesk_700Bold',
           }}
         >
@@ -144,13 +147,15 @@ export default function ScannerScreen() {
         </Text>
       </View>
 
-      <View
-        style={{
-          flex: 1,
-          paddingHorizontal: 20,
-          paddingTop: 16,
+      <ScrollView
+        style={{ flex: 1 }}
+        showsVerticalScrollIndicator={false}
+        contentContainerStyle={{
+          flexGrow: 1,
+          paddingHorizontal: 16,
+          paddingTop: 14,
+          paddingBottom: 24,
           justifyContent: 'space-between',
-          paddingBottom: 32,
         }}
       >
         {/* Seletor de Modo: Opção A vs Opção B */}
@@ -158,7 +163,7 @@ export default function ScannerScreen() {
           style={{
             flexDirection: 'row',
             backgroundColor: '#E2E8F0',
-            padding: 6,
+            padding: 5,
             borderRadius: 16,
             marginBottom: 16,
           }}
@@ -172,19 +177,22 @@ export default function ScannerScreen() {
               alignItems: 'center',
               justifyContent: 'center',
               paddingVertical: 10,
+              paddingHorizontal: 8,
               borderRadius: 12,
               backgroundColor: activeMode === 'qr' ? '#FFFFFF' : 'transparent',
             }}
           >
             <QrCode
-              size={18}
+              size={16}
               color={activeMode === 'qr' ? '#059669' : '#64748B'}
             />
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={{
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 8,
+                marginLeft: 6,
                 color: activeMode === 'qr' ? '#0F172A' : '#64748B',
               }}
             >
@@ -201,20 +209,23 @@ export default function ScannerScreen() {
               alignItems: 'center',
               justifyContent: 'center',
               paddingVertical: 10,
+              paddingHorizontal: 8,
               borderRadius: 12,
               backgroundColor:
                 activeMode === 'photo' ? '#FFFFFF' : 'transparent',
             }}
           >
             <Sparkles
-              size={18}
+              size={16}
               color={activeMode === 'photo' ? '#7C3AED' : '#64748B'}
             />
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={{
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 8,
+                marginLeft: 6,
                 color: activeMode === 'photo' ? '#0F172A' : '#64748B',
               }}
             >
@@ -224,11 +235,17 @@ export default function ScannerScreen() {
         </View>
 
         {/* Visor da Câmera / Área de Mira */}
-        <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
+        <View
+          style={{
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginVertical: 8,
+          }}
+        >
           <View
             style={{
-              width: 280,
-              height: 280,
+              width: 230,
+              height: 230,
               borderWidth: 2,
               borderColor: activeMode === 'qr' ? '#059669' : '#7C3AED',
               borderRadius: 24,
@@ -239,14 +256,14 @@ export default function ScannerScreen() {
             }}
           >
             {isProcessing ? (
-              <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
+              <View style={{ alignItems: 'center', paddingHorizontal: 20 }}>
                 <ActivityIndicator size="large" color="#059669" />
                 <Text
                   style={{
                     color: '#1E293B',
-                    fontSize: 14,
+                    fontSize: 13,
                     fontFamily: 'SpaceGrotesk_700Bold',
-                    marginTop: 16,
+                    marginTop: 14,
                     textAlign: 'center',
                   }}
                 >
@@ -254,14 +271,14 @@ export default function ScannerScreen() {
                 </Text>
               </View>
             ) : activeMode === 'qr' ? (
-              <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
-                <QrCode size={76} color="#059669" />
+              <View style={{ alignItems: 'center', paddingHorizontal: 20 }}>
+                <QrCode size={60} color="#059669" />
                 <Text
                   style={{
                     color: '#0F172A',
-                    fontSize: 15,
+                    fontSize: 14,
                     fontFamily: 'SpaceGrotesk_700Bold',
-                    marginTop: 16,
+                    marginTop: 12,
                     textAlign: 'center',
                   }}
                 >
@@ -270,24 +287,25 @@ export default function ScannerScreen() {
                 <Text
                   style={{
                     color: '#64748B',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontFamily: 'SpaceGrotesk_400Regular',
                     marginTop: 6,
                     textAlign: 'center',
+                    lineHeight: 16,
                   }}
                 >
                   Geralmente impresso na parte inferior do cupom do supermercado
                 </Text>
               </View>
             ) : (
-              <View style={{ alignItems: 'center', paddingHorizontal: 24 }}>
-                <CameraIcon size={68} color="#7C3AED" />
+              <View style={{ alignItems: 'center', paddingHorizontal: 20 }}>
+                <CameraIcon size={56} color="#7C3AED" />
                 <Text
                   style={{
                     color: '#0F172A',
-                    fontSize: 15,
+                    fontSize: 14,
                     fontFamily: 'SpaceGrotesk_700Bold',
-                    marginTop: 16,
+                    marginTop: 12,
                     textAlign: 'center',
                   }}
                 >
@@ -296,10 +314,11 @@ export default function ScannerScreen() {
                 <Text
                   style={{
                     color: '#64748B',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontFamily: 'SpaceGrotesk_400Regular',
                     marginTop: 6,
                     textAlign: 'center',
+                    lineHeight: 16,
                   }}
                 >
                   A IA multimodal do Gemini identifica itens, quantidades e
@@ -317,11 +336,11 @@ export default function ScannerScreen() {
               backgroundColor: '#FFFFFF',
               borderWidth: 1,
               borderColor: '#E2E8F0',
-              paddingHorizontal: 16,
+              paddingHorizontal: 14,
               paddingVertical: 10,
-              borderRadius: 16,
-              marginTop: 20,
-              maxWidth: 340,
+              borderRadius: 14,
+              marginTop: 16,
+              width: '100%',
             }}
           >
             {activeMode === 'qr' ? (
@@ -375,7 +394,7 @@ export default function ScannerScreen() {
         </View>
 
         {/* Botões de Ação para cada Modo */}
-        <View style={{ gap: 12 }}>
+        <View style={{ gap: 10, marginTop: 16 }}>
           {activeMode === 'qr' ? (
             <TouchableOpacity
               activeOpacity={0.8}
@@ -383,18 +402,21 @@ export default function ScannerScreen() {
               onPress={() => handleScanNfceQr()}
               style={{
                 backgroundColor: '#059669',
-                paddingVertical: 16,
+                paddingVertical: 15,
+                paddingHorizontal: 16,
                 borderRadius: 16,
                 alignItems: 'center',
                 justifyContent: 'center',
                 flexDirection: 'row',
               }}
             >
-              <QrCode size={20} color="#FFFFFF" />
+              <QrCode size={18} color="#FFFFFF" />
               <Text
+                numberOfLines={1}
+                adjustsFontSizeToFit
                 style={{
                   color: '#FFFFFF',
-                  fontSize: 16,
+                  fontSize: 15,
                   fontFamily: 'SpaceGrotesk_700Bold',
                   marginLeft: 8,
                 }}
@@ -411,17 +433,20 @@ export default function ScannerScreen() {
                 style={{
                   backgroundColor: '#059669',
                   paddingVertical: 14,
+                  paddingHorizontal: 16,
                   borderRadius: 16,
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexDirection: 'row',
                 }}
               >
-                <CameraIcon size={20} color="#FFFFFF" />
+                <CameraIcon size={18} color="#FFFFFF" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#FFFFFF',
-                    fontSize: 16,
+                    fontSize: 15,
                     fontFamily: 'SpaceGrotesk_700Bold',
                     marginLeft: 8,
                   }}
@@ -439,14 +464,17 @@ export default function ScannerScreen() {
                   borderWidth: 1,
                   borderColor: '#E2E8F0',
                   paddingVertical: 12,
+                  paddingHorizontal: 16,
                   borderRadius: 16,
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexDirection: 'row',
                 }}
               >
-                <ImageIcon size={18} color="#475569" />
+                <ImageIcon size={17} color="#475569" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#334155',
                     fontSize: 14,
@@ -463,7 +491,7 @@ export default function ScannerScreen() {
           <Text
             style={{
               color: '#94A3B8',
-              fontSize: 12,
+              fontSize: 11,
               fontFamily: 'SpaceGrotesk_400Regular',
               textAlign: 'center',
             }}
@@ -471,7 +499,7 @@ export default function ScannerScreen() {
             Você poderá conferir e ajustar todos os itens antes de salvar.
           </Text>
         </View>
-      </View>
+      </ScrollView>
     </SafeAreaView>
   );
 }

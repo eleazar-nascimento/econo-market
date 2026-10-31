@@ -5,12 +5,7 @@ import { useShoppingStore } from '../src/store/shoppingStore.ts';
 describe('shoppingStore - Gerenciamento Multi-Meses, Comprovantes e Lista', () => {
   beforeEach(() => {
     // Reseta o estado principal antes de cada teste
-    useShoppingStore.setState({
-      selectedMonthId: '2026-11',
-      comparisonMonthAId: '2026-11',
-      comparisonMonthBId: '2026-10',
-      selectedPurchase: null,
-    });
+    useShoppingStore.getState().restoreDemoData();
   });
 
   it('deve inicializar com 6 meses de histórico (Jun/2026 a Nov/2026)', () => {
@@ -133,5 +128,38 @@ describe('shoppingStore - Gerenciamento Multi-Meses, Comprovantes e Lista', () =
     assert.equal(state.purchases[0].storeName, 'Mercado Teste Pipeline');
     assert.equal(state.purchases[0].items.length, 2);
   });
+
+  it('deve zerar a base para testes do zero (resetAllData) e restaurar dados demo (restoreDemoData)', () => {
+    useShoppingStore.getState().resetAllData();
+    const zeroed = useShoppingStore.getState();
+
+    assert.equal(zeroed.isDemoData, false);
+    assert.equal(zeroed.items.length, 0);
+    assert.equal(zeroed.purchases.length, 0);
+    assert.equal(zeroed.trackedProducts.length, 0);
+    assert.equal(zeroed.months.length, 1);
+    assert.equal(zeroed.months[0].totalAmount, 0);
+
+    // Deve permitir adicionar item na base zerada e recalcular o mês ativo
+    zeroed.addItem({
+      name: 'Café Torrado 500g',
+      quantity: 2,
+      unit: 'UN',
+      price: 21.5,
+      category: 'Mercearia',
+    });
+    const afterAddZero = useShoppingStore.getState();
+    assert.equal(afterAddZero.items.length, 1);
+    assert.equal(afterAddZero.months[0].totalAmount, 43.0);
+
+    // Restaura dados de demonstração (6 meses)
+    useShoppingStore.getState().restoreDemoData();
+    const restored = useShoppingStore.getState();
+    assert.equal(restored.isDemoData, true);
+    assert.equal(restored.months.length, 6);
+    assert.ok(restored.purchases.length >= 5);
+    assert.ok(restored.trackedProducts.length >= 6);
+  });
 });
+
 

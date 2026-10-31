@@ -1,4 +1,4 @@
-import { describe, it } from 'node:test';
+import { describe, it, beforeEach } from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -12,6 +12,10 @@ import {
 const PROJECT_ROOT = path.resolve(import.meta.dirname, '..');
 
 describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
+  beforeEach(() => {
+    useShoppingStore.getState().restoreDemoData();
+  });
+
   it('Jornada E2E #1: Planejamento Mensal → Carrinho no Mercado → Scanner NFC-e SEFAZ → Conferência → Comprovantes', async () => {
     const store = useShoppingStore.getState();
 
@@ -151,7 +155,13 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
     const expectedTestIds: { file: string; testIds: string[] }[] = [
       {
         file: 'app/(tabs)/index.tsx',
-        testIds: ['btn-repeat-month', 'btn-open-add-modal'],
+        testIds: [
+          'btn-repeat-month',
+          'btn-open-add-modal',
+          'btn-reset-db',
+          'btn-confirm-reset-zero',
+          'btn-confirm-restore-demo',
+        ],
       },
       {
         file: 'app/(tabs)/scanner.tsx',
@@ -159,7 +169,7 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
       },
       {
         file: 'app/(tabs)/history.tsx',
-        testIds: ['tab-dashboard', 'tab-receipts'],
+        testIds: ['tab-dashboard', 'tab-receipts', 'btn-history-reset-db'],
       },
     ];
 

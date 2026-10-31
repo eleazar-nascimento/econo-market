@@ -24,6 +24,8 @@ import {
   QrCode,
   Barcode,
   Copy,
+  RotateCcw,
+  Database,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useShoppingStore, HistoricalPurchase } from '../../src/store/shoppingStore';
@@ -40,9 +42,12 @@ export default function HistoryScreen() {
     purchases,
     trackedProducts,
     selectedPurchase,
+    isDemoData,
     setSelectedPurchase,
     cloneSpecificMonthList,
     getMonthlyAverages,
+    resetAllData,
+    restoreDemoData,
   } = useShoppingStore();
 
   const [activeTab, setActiveTab] = useState<TabView>('dashboard');
@@ -99,49 +104,116 @@ export default function HistoryScreen() {
     setSelectedChartMonthId(monthId);
   };
 
+  const handleToggleDatabase = () => {
+    if (isDemoData || purchases.length > 0) {
+      resetAllData();
+      triggerSuccessHaptic();
+    } else {
+      restoreDemoData();
+      triggerSuccessHaptic();
+    }
+  };
+
   // Altura máxima para as barras do gráfico
-  const maxMonthAmount = Math.max(...months.map((m) => m.totalAmount), 360);
+  const maxMonthAmount = Math.max(...months.map((m) => m.totalAmount), 100);
 
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: '#F8FAFC' }} edges={['top', 'left', 'right']}>
-      {/* Cabeçalho */}
+      {/* Cabeçalho Responsivo */}
       <View
         style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: 14,
+          paddingHorizontal: 16,
+          paddingTop: 10,
+          paddingBottom: 12,
           borderBottomWidth: 1,
           borderBottomColor: '#E2E8F0',
           backgroundColor: '#FFFFFF',
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          gap: 8,
         }}
       >
-        <Text
+        <View style={{ flex: 1, marginRight: 4 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: '#047857',
+              fontSize: 11,
+              fontFamily: 'SpaceGrotesk_700Bold',
+              textTransform: 'uppercase',
+              letterSpacing: 0.8,
+            }}
+          >
+            Inteligência Financeira
+          </Text>
+          <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            style={{
+              color: '#0F172A',
+              fontSize: 21,
+              fontFamily: 'SpaceGrotesk_700Bold',
+            }}
+          >
+            Evolução & Histórico
+          </Text>
+        </View>
+
+        <TouchableOpacity
+          testID="btn-history-reset-db"
+          activeOpacity={0.7}
+          onPress={handleToggleDatabase}
           style={{
-            color: '#047857',
-            fontSize: 11,
-            fontFamily: 'SpaceGrotesk_700Bold',
-            textTransform: 'uppercase',
-            letterSpacing: 0.8,
+            backgroundColor: isDemoData || purchases.length > 0 ? '#FEF2F2' : '#ECFDF5',
+            borderColor: isDemoData || purchases.length > 0 ? '#FECACA' : '#A7F3D0',
+            borderWidth: 1,
+            height: 36,
+            paddingHorizontal: 10,
+            borderRadius: 10,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexShrink: 0,
           }}
         >
-          Inteligência Financeira
-        </Text>
-        <Text
-          style={{
-            color: '#0F172A',
-            fontSize: 24,
-            fontFamily: 'SpaceGrotesk_700Bold',
-          }}
-        >
-          Evolução & Histórico
-        </Text>
+          {isDemoData || purchases.length > 0 ? (
+            <>
+              <RotateCcw size={14} color="#DC2626" />
+              <Text
+                style={{
+                  color: '#B91C1C',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 5,
+                }}
+              >
+                Zerar Base
+              </Text>
+            </>
+          ) : (
+            <>
+              <Database size={14} color="#059669" />
+              <Text
+                style={{
+                  color: '#047857',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 5,
+                }}
+              >
+                Restaurar Demo
+              </Text>
+            </>
+          )}
+        </TouchableOpacity>
       </View>
 
       {/* Seletor Segmentado: Dashboard vs Comprovantes */}
       <View
         style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
+          paddingHorizontal: 16,
+          paddingTop: 10,
           paddingBottom: 8,
           backgroundColor: '#FFFFFF',
           borderBottomWidth: 1,
@@ -153,7 +225,7 @@ export default function HistoryScreen() {
             flexDirection: 'row',
             backgroundColor: '#F1F5F9',
             padding: 4,
-            borderRadius: 16,
+            borderRadius: 14,
             borderWidth: 1,
             borderColor: '#E2E8F0',
           }}
@@ -167,20 +239,23 @@ export default function HistoryScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: 10,
-              borderRadius: 12,
+              paddingVertical: 9,
+              paddingHorizontal: 6,
+              borderRadius: 11,
               backgroundColor: activeTab === 'dashboard' ? '#FFFFFF' : 'transparent',
             }}
           >
             <BarChart3
-              size={17}
+              size={16}
               color={activeTab === 'dashboard' ? '#059669' : '#64748B'}
             />
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={{
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 8,
+                marginLeft: 6,
                 color: activeTab === 'dashboard' ? '#0F172A' : '#64748B',
               }}
             >
@@ -197,20 +272,23 @@ export default function HistoryScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'center',
-              paddingVertical: 10,
-              borderRadius: 12,
+              paddingVertical: 9,
+              paddingHorizontal: 6,
+              borderRadius: 11,
               backgroundColor: activeTab === 'receipts' ? '#FFFFFF' : 'transparent',
             }}
           >
             <Receipt
-              size={17}
+              size={16}
               color={activeTab === 'receipts' ? '#059669' : '#64748B'}
             />
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={{
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 8,
+                marginLeft: 6,
                 color: activeTab === 'receipts' ? '#0F172A' : '#64748B',
               }}
             >
@@ -221,7 +299,7 @@ export default function HistoryScreen() {
       </View>
 
       <ScrollView
-        style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
+        style={{ flex: 1, paddingHorizontal: 16, paddingTop: 14 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 60 }}
       >
@@ -234,9 +312,9 @@ export default function HistoryScreen() {
                 backgroundColor: '#FFFFFF',
                 borderColor: '#E2E8F0',
                 borderWidth: 1,
-                borderRadius: 24,
-                padding: 20,
-                marginBottom: 20,
+                borderRadius: 20,
+                padding: 16,
+                marginBottom: 16,
               }}
             >
               <View
@@ -244,14 +322,16 @@ export default function HistoryScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  marginBottom: 16,
+                  flexWrap: 'wrap',
+                  gap: 8,
+                  marginBottom: 14,
                 }}
               >
-                <View style={{ flex: 1, marginRight: 8 }}>
+                <View style={{ flex: 1, minWidth: 140 }}>
                   <Text
                     style={{
                       color: '#64748B',
-                      fontSize: 11,
+                      fontSize: 10,
                       fontFamily: 'SpaceGrotesk_600SemiBold',
                       textTransform: 'uppercase',
                       letterSpacing: 0.6,
@@ -260,13 +340,15 @@ export default function HistoryScreen() {
                     Evolução dos Gastos
                   </Text>
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                     style={{
                       color: '#0F172A',
-                      fontSize: 17,
+                      fontSize: 16,
                       fontFamily: 'SpaceGrotesk_700Bold',
                     }}
                   >
-                    Últimos 6 Meses
+                    {months.length > 1 ? `Últimos ${months.length} Meses` : 'Mês Atual'}
                   </Text>
                 </View>
                 <View
@@ -294,21 +376,24 @@ export default function HistoryScreen() {
               {/* Área das Barras */}
               <View
                 style={{
-                  height: 170,
+                  height: 160,
                   flexDirection: 'row',
                   alignItems: 'flex-end',
-                  justifyContent: 'space-between',
-                  paddingTop: 20,
+                  justifyContent: 'space-around',
+                  paddingTop: 18,
                   paddingBottom: 8,
-                  paddingHorizontal: 4,
+                  paddingHorizontal: 2,
                   borderBottomWidth: 1,
                   borderBottomColor: '#F1F5F9',
                 }}
               >
                 {chronologicalMonths.map((m) => {
-                  const isSelected = m.id === selectedChartMonthId;
-                  const barHeight = Math.max(24, Math.round((m.totalAmount / maxMonthAmount) * 105));
-                  const isLowest = m.id === lowestMonth.id;
+                  const isSelected = m.id === activeChartMonth?.id;
+                  const barHeight = Math.max(
+                    18,
+                    Math.round((m.totalAmount / maxMonthAmount) * 95)
+                  );
+                  const isLowest = m.id === lowestMonth.id && months.length > 1;
 
                   return (
                     <TouchableOpacity
@@ -318,6 +403,7 @@ export default function HistoryScreen() {
                       style={{
                         alignItems: 'center',
                         flex: 1,
+                        paddingHorizontal: 2,
                       }}
                     >
                       {/* Valor Flutuante se selecionado */}
@@ -325,16 +411,18 @@ export default function HistoryScreen() {
                         <View
                           style={{
                             backgroundColor: '#0F172A',
-                            paddingHorizontal: 6,
+                            paddingHorizontal: 5,
                             paddingVertical: 2,
                             borderRadius: 6,
                             marginBottom: 6,
                           }}
                         >
                           <Text
+                            numberOfLines={1}
+                            adjustsFontSizeToFit
                             style={{
                               color: '#FFFFFF',
-                              fontSize: 10,
+                              fontSize: 9,
                               fontFamily: 'SpaceGrotesk_700Bold',
                             }}
                           >
@@ -342,16 +430,18 @@ export default function HistoryScreen() {
                           </Text>
                         </View>
                       ) : (
-                        <View style={{ height: 22 }} />
+                        <View style={{ height: 20 }} />
                       )}
 
                       {/* A Barra */}
                       <View
                         style={{
                           height: barHeight,
-                          width: 30,
-                          borderTopLeftRadius: 10,
-                          borderTopRightRadius: 10,
+                          width: '68%',
+                          maxWidth: 32,
+                          minWidth: 18,
+                          borderTopLeftRadius: 8,
+                          borderTopRightRadius: 8,
                           backgroundColor: isSelected
                             ? '#059669'
                             : isLowest
@@ -362,10 +452,11 @@ export default function HistoryScreen() {
 
                       {/* Nome do Mês */}
                       <Text
+                        numberOfLines={1}
                         style={{
-                          fontSize: 12,
+                          fontSize: 11,
                           fontFamily: 'SpaceGrotesk_700Bold',
-                          marginTop: 8,
+                          marginTop: 6,
                           color: isSelected ? '#059669' : '#64748B',
                         }}
                       >
@@ -377,67 +468,75 @@ export default function HistoryScreen() {
               </View>
 
               {/* Detalhes do Mês Clicado no Gráfico */}
-              <View
-                style={{
-                  paddingTop: 14,
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <View>
-                  <Text
-                    style={{
-                      color: '#64748B',
-                      fontSize: 12,
-                      fontFamily: 'SpaceGrotesk_500Medium',
-                    }}
-                  >
-                    Mês Selecionado:
-                  </Text>
-                  <Text
-                    style={{
-                      color: '#0F172A',
-                      fontSize: 17,
-                      fontFamily: 'SpaceGrotesk_700Bold',
-                    }}
-                  >
-                    {activeChartMonth.label}
-                  </Text>
-                </View>
-
-                <View style={{ alignItems: 'flex-end' }}>
-                  <Text
-                    style={{
-                      color: '#059669',
-                      fontSize: 20,
-                      fontFamily: 'SpaceGrotesk_700Bold',
-                    }}
-                  >
-                    {formatCurrencyBRL(activeChartMonth.totalAmount)}
-                  </Text>
-                  {activeChartMonth.savingsVsPrevious !== undefined && (
+              {activeChartMonth && (
+                <View
+                  style={{
+                    paddingTop: 12,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <View style={{ flex: 1 }}>
                     <Text
                       style={{
-                        fontSize: 12,
-                        fontFamily: 'SpaceGrotesk_700Bold',
-                        color:
-                          activeChartMonth.savingsVsPrevious < 0
-                            ? '#047857'
-                            : activeChartMonth.savingsVsPrevious > 0
-                            ? '#B91C1C'
-                            : '#64748B',
+                        color: '#64748B',
+                        fontSize: 11,
+                        fontFamily: 'SpaceGrotesk_500Medium',
                       }}
                     >
-                      {activeChartMonth.savingsVsPrevious < 0
-                        ? `Economizou ${formatCurrencyBRL(Math.abs(activeChartMonth.savingsVsPrevious))}`
-                        : activeChartMonth.savingsVsPrevious > 0
-                        ? `+${formatCurrencyBRL(activeChartMonth.savingsVsPrevious)} mais caro`
-                        : 'Preço Estável'}
+                      Mês Selecionado:
                     </Text>
-                  )}
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{
+                        color: '#0F172A',
+                        fontSize: 16,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                      }}
+                    >
+                      {activeChartMonth.label}
+                    </Text>
+                  </View>
+
+                  <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
+                    <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
+                      style={{
+                        color: '#059669',
+                        fontSize: 18,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                      }}
+                    >
+                      {formatCurrencyBRL(activeChartMonth.totalAmount)}
+                    </Text>
+                    {activeChartMonth.savingsVsPrevious !== undefined && (
+                      <Text
+                        numberOfLines={1}
+                        style={{
+                          fontSize: 11,
+                          fontFamily: 'SpaceGrotesk_700Bold',
+                          color:
+                            activeChartMonth.savingsVsPrevious < 0
+                              ? '#047857'
+                              : activeChartMonth.savingsVsPrevious > 0
+                              ? '#B91C1C'
+                              : '#64748B',
+                        }}
+                      >
+                        {activeChartMonth.savingsVsPrevious < 0
+                          ? `Economizou ${formatCurrencyBRL(Math.abs(activeChartMonth.savingsVsPrevious))}`
+                          : activeChartMonth.savingsVsPrevious > 0
+                          ? `+${formatCurrencyBRL(activeChartMonth.savingsVsPrevious)} mais caro`
+                          : 'Preço Estável'}
+                      </Text>
+                    )}
+                  </View>
                 </View>
-              </View>
+              )}
             </View>
 
             {/* Raio-X de Preço por Produto (Product Price Tracker) */}
@@ -446,9 +545,9 @@ export default function HistoryScreen() {
                 backgroundColor: '#FFFFFF',
                 borderColor: '#E2E8F0',
                 borderWidth: 1,
-                borderRadius: 24,
-                padding: 20,
-                marginBottom: 20,
+                borderRadius: 20,
+                padding: 16,
+                marginBottom: 16,
               }}
             >
               <View
@@ -459,14 +558,17 @@ export default function HistoryScreen() {
                   marginBottom: 12,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Sparkles size={18} color="#059669" />
+                <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                  <Sparkles size={17} color="#059669" />
                   <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
                     style={{
                       color: '#0F172A',
-                      fontSize: 17,
+                      fontSize: 16,
                       fontFamily: 'SpaceGrotesk_700Bold',
                       marginLeft: 8,
+                      flex: 1,
                     }}
                   >
                     Raio-X de Preço por Produto
@@ -475,220 +577,285 @@ export default function HistoryScreen() {
                 <Text
                   style={{
                     color: '#64748B',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontFamily: 'SpaceGrotesk_500Medium',
+                    marginLeft: 8,
                   }}
                 >
                   6 meses
                 </Text>
               </View>
 
-              {/* Seletor Horizontal de Produtos */}
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                style={{ marginBottom: 14 }}
-                contentContainerStyle={{ gap: 8 }}
-              >
-                {trackedProducts.map((p, idx) => {
-                  const isSelected = selectedProductIndex === idx;
-                  return (
-                    <TouchableOpacity
-                      key={p.name}
-                      onPress={() => {
-                        triggerSelectionHaptic();
-                        setSelectedProductIndex(idx);
-                      }}
-                      style={{
-                        paddingHorizontal: 14,
-                        paddingVertical: 7,
-                        borderRadius: 999,
-                        borderWidth: 1,
-                        backgroundColor: isSelected ? '#059669' : '#F8FAFC',
-                        borderColor: isSelected ? '#059669' : '#E2E8F0',
-                      }}
-                    >
-                      <Text
-                        style={{
-                          fontSize: 12,
-                          fontFamily: 'SpaceGrotesk_700Bold',
-                          color: isSelected ? '#FFFFFF' : '#334155',
-                        }}
-                      >
-                        {p.name.split(' ')[0]} {p.name.split(' ')[1] || ''}
-                      </Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </ScrollView>
-
-              {/* Detalhes do Produto Ativo */}
-              <View
-                style={{
-                  backgroundColor: '#F8FAFC',
-                  borderRadius: 16,
-                  padding: 16,
-                  borderWidth: 1,
-                  borderColor: '#E2E8F0',
-                  marginBottom: 12,
-                }}
-              >
+              {!activeTrackedProduct ? (
                 <View
                   style={{
-                    flexDirection: 'row',
-                    alignItems: 'flex-start',
-                    justifyContent: 'space-between',
-                    marginBottom: 12,
+                    backgroundColor: '#F8FAFC',
+                    borderRadius: 14,
+                    padding: 18,
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    alignItems: 'center',
                   }}
                 >
-                  <View style={{ flex: 1, marginRight: 8 }}>
-                    <Text
+                  <Text
+                    style={{
+                      color: '#334155',
+                      fontSize: 14,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      textAlign: 'center',
+                    }}
+                  >
+                    Base zerada para testes
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#64748B',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_400Regular',
+                      textAlign: 'center',
+                      marginTop: 4,
+                    }}
+                  >
+                    Escaneie notas fiscais ou restaure a base demo para ver a curva histórica de cada produto.
+                  </Text>
+                </View>
+              ) : (
+                <>
+                  {/* Seletor Horizontal de Produtos */}
+                  <ScrollView
+                    horizontal
+                    showsHorizontalScrollIndicator={false}
+                    style={{ marginBottom: 12 }}
+                    contentContainerStyle={{ gap: 8 }}
+                  >
+                    {trackedProducts.map((p, idx) => {
+                      const isSelected = selectedProductIndex === idx;
+                      return (
+                        <TouchableOpacity
+                          key={p.name}
+                          onPress={() => {
+                            triggerSelectionHaptic();
+                            setSelectedProductIndex(idx);
+                          }}
+                          style={{
+                            paddingHorizontal: 12,
+                            paddingVertical: 7,
+                            borderRadius: 999,
+                            borderWidth: 1,
+                            backgroundColor: isSelected ? '#059669' : '#F8FAFC',
+                            borderColor: isSelected ? '#059669' : '#E2E8F0',
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontFamily: 'SpaceGrotesk_700Bold',
+                              color: isSelected ? '#FFFFFF' : '#334155',
+                            }}
+                          >
+                            {p.name.split(' ')[0]} {p.name.split(' ')[1] || ''}
+                          </Text>
+                        </TouchableOpacity>
+                      );
+                    })}
+                  </ScrollView>
+
+                  {/* Detalhes do Produto Ativo */}
+                  <View
+                    style={{
+                      backgroundColor: '#F8FAFC',
+                      borderRadius: 16,
+                      padding: 14,
+                      borderWidth: 1,
+                      borderColor: '#E2E8F0',
+                      marginBottom: 12,
+                    }}
+                  >
+                    <View
                       style={{
-                        color: '#0F172A',
-                        fontSize: 15,
-                        fontFamily: 'SpaceGrotesk_700Bold',
+                        flexDirection: 'row',
+                        alignItems: 'flex-start',
+                        justifyContent: 'space-between',
+                        marginBottom: 12,
+                        gap: 8,
                       }}
                     >
-                      {activeTrackedProduct.name}
+                      <View style={{ flex: 1 }}>
+                        <Text
+                          numberOfLines={2}
+                          style={{
+                            color: '#0F172A',
+                            fontSize: 14,
+                            fontFamily: 'SpaceGrotesk_700Bold',
+                          }}
+                        >
+                          {activeTrackedProduct.name}
+                        </Text>
+                        <Text
+                          style={{
+                            color: '#64748B',
+                            fontSize: 11,
+                            fontFamily: 'SpaceGrotesk_500Medium',
+                            marginTop: 2,
+                          }}
+                        >
+                          Categoria: {activeTrackedProduct.category}
+                        </Text>
+                      </View>
+
+                      <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
+                        <Text
+                          numberOfLines={1}
+                          adjustsFontSizeToFit
+                          style={{
+                            color: '#0F172A',
+                            fontSize: 16,
+                            fontFamily: 'SpaceGrotesk_700Bold',
+                          }}
+                        >
+                          {formatCurrencyBRL(activeTrackedProduct.currentPrice)}
+                        </Text>
+                        <View
+                          style={{
+                            paddingHorizontal: 7,
+                            paddingVertical: 2,
+                            borderRadius: 999,
+                            flexDirection: 'row',
+                            alignItems: 'center',
+                            marginTop: 4,
+                            backgroundColor:
+                              activeTrackedProduct.priceTrendPercent < 0
+                                ? '#D1FAE5'
+                                : '#FEE2E2',
+                          }}
+                        >
+                          {activeTrackedProduct.priceTrendPercent < 0 ? (
+                            <TrendingDown size={11} color="#059669" />
+                          ) : (
+                            <TrendingUp size={11} color="#DC2626" />
+                          )}
+                          <Text
+                            style={{
+                              fontSize: 10,
+                              fontFamily: 'SpaceGrotesk_700Bold',
+                              marginLeft: 3,
+                              color:
+                                activeTrackedProduct.priceTrendPercent < 0
+                                  ? '#047857'
+                                  : '#B91C1C',
+                            }}
+                          >
+                            {activeTrackedProduct.priceTrendPercent > 0 ? '+' : ''}
+                            {activeTrackedProduct.priceTrendPercent}%
+                          </Text>
+                        </View>
+                      </View>
+                    </View>
+
+                    {/* Grade Histórica Responsiva 3x2 (evita encavalar em 320px) */}
+                    <View
+                      style={{
+                        flexDirection: 'row',
+                        flexWrap: 'wrap',
+                        justifyContent: 'space-between',
+                        rowGap: 8,
+                        paddingTop: 10,
+                        borderTopWidth: 1,
+                        borderTopColor: '#E2E8F0',
+                      }}
+                    >
+                      {activeTrackedProduct.history.map((h) => {
+                        const isLowest = h.price === activeTrackedProduct.lowestPrice;
+                        const isHighest = h.price === activeTrackedProduct.highestPrice;
+
+                        return (
+                          <View
+                            key={h.monthId}
+                            style={{
+                              width: '31.5%',
+                              backgroundColor: '#FFFFFF',
+                              borderRadius: 10,
+                              paddingVertical: 6,
+                              paddingHorizontal: 4,
+                              alignItems: 'center',
+                              borderWidth: 1,
+                              borderColor: isLowest
+                                ? '#A7F3D0'
+                                : isHighest
+                                ? '#FECACA'
+                                : '#E2E8F0',
+                            }}
+                          >
+                            <Text
+                              numberOfLines={1}
+                              style={{
+                                color: '#64748B',
+                                fontSize: 10,
+                                fontFamily: 'SpaceGrotesk_700Bold',
+                                textTransform: 'uppercase',
+                              }}
+                            >
+                              {h.monthLabel}
+                            </Text>
+                            <Text
+                              numberOfLines={1}
+                              adjustsFontSizeToFit
+                              style={{
+                                fontSize: 12,
+                                fontFamily: 'SpaceGrotesk_700Bold',
+                                marginTop: 2,
+                                color: isLowest
+                                  ? '#047857'
+                                  : isHighest
+                                  ? '#B91C1C'
+                                  : '#1E293B',
+                              }}
+                            >
+                              {formatCurrencyBRL(h.price)}
+                            </Text>
+                          </View>
+                        );
+                      })}
+                    </View>
+                  </View>
+
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      flexWrap: 'wrap',
+                      gap: 6,
+                      paddingHorizontal: 2,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#64748B',
+                        fontSize: 11,
+                        fontFamily: 'SpaceGrotesk_500Medium',
+                      }}
+                    >
+                      Menor:{' '}
+                      <Text style={{ color: '#047857', fontFamily: 'SpaceGrotesk_700Bold' }}>
+                        {formatCurrencyBRL(activeTrackedProduct.lowestPrice)}
+                      </Text>
                     </Text>
                     <Text
                       style={{
                         color: '#64748B',
-                        fontSize: 12,
+                        fontSize: 11,
                         fontFamily: 'SpaceGrotesk_500Medium',
                       }}
                     >
-                      Categoria: {activeTrackedProduct.category}
-                    </Text>
-                  </View>
-
-                  <View style={{ alignItems: 'flex-end' }}>
-                    <Text
-                      style={{
-                        color: '#0F172A',
-                        fontSize: 17,
-                        fontFamily: 'SpaceGrotesk_700Bold',
-                      }}
-                    >
-                      {formatCurrencyBRL(activeTrackedProduct.currentPrice)}
-                    </Text>
-                    <View
-                      style={{
-                        paddingHorizontal: 8,
-                        paddingVertical: 2,
-                        borderRadius: 999,
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        marginTop: 4,
-                        backgroundColor:
-                          activeTrackedProduct.priceTrendPercent < 0
-                            ? '#D1FAE5'
-                            : '#FEE2E2',
-                      }}
-                    >
-                      {activeTrackedProduct.priceTrendPercent < 0 ? (
-                        <TrendingDown size={12} color="#059669" />
-                      ) : (
-                        <TrendingUp size={12} color="#DC2626" />
-                      )}
-                      <Text
-                        style={{
-                          fontSize: 11,
-                          fontFamily: 'SpaceGrotesk_700Bold',
-                          marginLeft: 4,
-                          color:
-                            activeTrackedProduct.priceTrendPercent < 0
-                              ? '#047857'
-                              : '#B91C1C',
-                        }}
-                      >
-                        {activeTrackedProduct.priceTrendPercent > 0 ? '+' : ''}
-                        {activeTrackedProduct.priceTrendPercent}% no semestre
+                      Maior:{' '}
+                      <Text style={{ color: '#B91C1C', fontFamily: 'SpaceGrotesk_700Bold' }}>
+                        {formatCurrencyBRL(activeTrackedProduct.highestPrice)}
                       </Text>
-                    </View>
+                    </Text>
                   </View>
-                </View>
-
-                {/* Grade Histórica do Preço do Produto */}
-                <View
-                  style={{
-                    flexDirection: 'row',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    paddingTop: 10,
-                    borderTopWidth: 1,
-                    borderTopColor: '#E2E8F0',
-                  }}
-                >
-                  {activeTrackedProduct.history.map((h) => {
-                    const isLowest = h.price === activeTrackedProduct.lowestPrice;
-                    const isHighest = h.price === activeTrackedProduct.highestPrice;
-
-                    return (
-                      <View key={h.monthId} style={{ alignItems: 'center' }}>
-                        <Text
-                          style={{
-                            color: '#64748B',
-                            fontSize: 10,
-                            fontFamily: 'SpaceGrotesk_700Bold',
-                            textTransform: 'uppercase',
-                          }}
-                        >
-                          {h.monthLabel}
-                        </Text>
-                        <Text
-                          style={{
-                            fontSize: 12,
-                            fontFamily: 'SpaceGrotesk_700Bold',
-                            marginTop: 2,
-                            color: isLowest
-                              ? '#047857'
-                              : isHighest
-                              ? '#B91C1C'
-                              : '#1E293B',
-                          }}
-                        >
-                          {formatCurrencyBRL(h.price).replace('R$', '').trim()}
-                        </Text>
-                      </View>
-                    );
-                  })}
-                </View>
-              </View>
-
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                  paddingHorizontal: 4,
-                }}
-              >
-                <Text
-                  style={{
-                    color: '#64748B',
-                    fontSize: 12,
-                    fontFamily: 'SpaceGrotesk_500Medium',
-                  }}
-                >
-                  Menor preço:{' '}
-                  <Text style={{ color: '#047857', fontFamily: 'SpaceGrotesk_700Bold' }}>
-                    {formatCurrencyBRL(activeTrackedProduct.lowestPrice)}
-                  </Text>
-                </Text>
-                <Text
-                  style={{
-                    color: '#64748B',
-                    fontSize: 12,
-                    fontFamily: 'SpaceGrotesk_500Medium',
-                  }}
-                >
-                  Maior preço:{' '}
-                  <Text style={{ color: '#B91C1C', fontFamily: 'SpaceGrotesk_700Bold' }}>
-                    {formatCurrencyBRL(activeTrackedProduct.highestPrice)}
-                  </Text>
-                </Text>
-              </View>
+                </>
+              )}
             </View>
 
             {/* Divisão de Gastos por Categoria */}
@@ -697,76 +864,95 @@ export default function HistoryScreen() {
                 backgroundColor: '#FFFFFF',
                 borderColor: '#E2E8F0',
                 borderWidth: 1,
-                borderRadius: 24,
-                padding: 20,
+                borderRadius: 20,
+                padding: 16,
                 marginBottom: 20,
               }}
             >
               <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 14 }}>
-                <PieChart size={18} color="#059669" />
+                <PieChart size={17} color="#059669" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#0F172A',
-                    fontSize: 17,
+                    fontSize: 16,
                     fontFamily: 'SpaceGrotesk_700Bold',
                     marginLeft: 8,
+                    flex: 1,
                   }}
                 >
-                  Gastos por Categoria ({activeChartMonth.shortLabel}/26)
+                  Gastos por Categoria ({activeChartMonth?.shortLabel || 'Nov'}/26)
                 </Text>
               </View>
 
-              <View style={{ gap: 12 }}>
-                {activeChartMonth.categoriesBreakdown.map((cat) => (
-                  <View key={cat.name}>
-                    <View
-                      style={{
-                        flexDirection: 'row',
-                        alignItems: 'center',
-                        justifyContent: 'space-between',
-                        marginBottom: 4,
-                      }}
-                    >
-                      <Text
-                        style={{
-                          color: '#334155',
-                          fontSize: 14,
-                          fontFamily: 'SpaceGrotesk_600SemiBold',
-                        }}
-                      >
-                        {cat.name}
-                      </Text>
-                      <Text
-                        style={{
-                          color: '#0F172A',
-                          fontSize: 12,
-                          fontFamily: 'SpaceGrotesk_700Bold',
-                        }}
-                      >
-                        {formatCurrencyBRL(cat.amount)} ({cat.percent}%)
-                      </Text>
-                    </View>
-                    <View
-                      style={{
-                        width: '100%',
-                        height: 10,
-                        backgroundColor: '#F1F5F9',
-                        borderRadius: 999,
-                        overflow: 'hidden',
-                      }}
-                    >
+              {!activeChartMonth || activeChartMonth.categoriesBreakdown.length === 0 ? (
+                <Text
+                  style={{
+                    color: '#64748B',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_400Regular',
+                  }}
+                >
+                  Nenhum gasto categorizado neste mês ainda.
+                </Text>
+              ) : (
+                <View style={{ gap: 12 }}>
+                  {activeChartMonth.categoriesBreakdown.map((cat) => (
+                    <View key={cat.name}>
                       <View
                         style={{
-                          width: `${cat.percent}%`,
-                          height: '100%',
-                          backgroundColor: cat.color,
-                          borderRadius: 999,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          marginBottom: 4,
+                          gap: 8,
                         }}
-                      />
+                      >
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: '#334155',
+                            fontSize: 13,
+                            fontFamily: 'SpaceGrotesk_600SemiBold',
+                            flex: 1,
+                          }}
+                        >
+                          {cat.name}
+                        </Text>
+                        <Text
+                          numberOfLines={1}
+                          style={{
+                            color: '#0F172A',
+                            fontSize: 12,
+                            fontFamily: 'SpaceGrotesk_700Bold',
+                          }}
+                        >
+                          {formatCurrencyBRL(cat.amount)} ({cat.percent}%)
+                        </Text>
+                      </View>
+                      <View
+                        style={{
+                          width: '100%',
+                          height: 9,
+                          backgroundColor: '#F1F5F9',
+                          borderRadius: 999,
+                          overflow: 'hidden',
+                        }}
+                      >
+                        <View
+                          style={{
+                            width: `${cat.percent}%`,
+                            height: '100%',
+                            backgroundColor: cat.color,
+                            borderRadius: 999,
+                          }}
+                        />
+                      </View>
                     </View>
-                  </View>
-                ))}
-              </View>
+                  ))}
+                </View>
+              )}
             </View>
           </View>
         ) : (
@@ -778,7 +964,7 @@ export default function HistoryScreen() {
                 backgroundColor: '#FFFFFF',
                 borderColor: '#E2E8F0',
                 borderWidth: 1,
-                borderRadius: 16,
+                borderRadius: 14,
                 paddingHorizontal: 14,
                 paddingVertical: 10,
                 flexDirection: 'row',
@@ -796,7 +982,7 @@ export default function HistoryScreen() {
                   flex: 1,
                   marginLeft: 8,
                   color: '#0F172A',
-                  fontSize: 15,
+                  fontSize: 14,
                   fontFamily: 'SpaceGrotesk_400Regular',
                 }}
               />
@@ -806,7 +992,7 @@ export default function HistoryScreen() {
             <ScrollView
               horizontal
               showsHorizontalScrollIndicator={false}
-              style={{ marginBottom: 16 }}
+              style={{ marginBottom: 14 }}
               contentContainerStyle={{ gap: 8 }}
             >
               <TouchableOpacity
@@ -861,7 +1047,7 @@ export default function HistoryScreen() {
             </ScrollView>
 
             {/* Lista de Compras Clicáveis */}
-            <View style={{ gap: 12 }}>
+            <View style={{ gap: 10 }}>
               {filteredPurchases.length === 0 ? (
                 <View
                   style={{
@@ -869,18 +1055,19 @@ export default function HistoryScreen() {
                     borderColor: '#E2E8F0',
                     borderWidth: 1,
                     borderRadius: 20,
-                    padding: 32,
+                    padding: 28,
                     alignItems: 'center',
                     justifyContent: 'center',
                   }}
                 >
-                  <Receipt size={36} color="#CBD5E1" />
+                  <Receipt size={34} color="#CBD5E1" />
                   <Text
                     style={{
                       color: '#334155',
-                      fontSize: 16,
+                      fontSize: 15,
                       fontFamily: 'SpaceGrotesk_700Bold',
                       marginTop: 8,
+                      textAlign: 'center',
                     }}
                   >
                     Nenhum comprovante encontrado
@@ -894,7 +1081,7 @@ export default function HistoryScreen() {
                       textAlign: 'center',
                     }}
                   >
-                    Tente buscar por outro termo ou selecione outro mês.
+                    Escaneie um cupom fiscal na aba Escanear ou restaure os dados demo.
                   </Text>
                 </View>
               ) : (
@@ -908,8 +1095,8 @@ export default function HistoryScreen() {
                       backgroundColor: '#FFFFFF',
                       borderColor: '#E2E8F0',
                       borderWidth: 1,
-                      borderRadius: 20,
-                      padding: 16,
+                      borderRadius: 18,
+                      padding: 14,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
@@ -920,30 +1107,32 @@ export default function HistoryScreen() {
                         flexDirection: 'row',
                         alignItems: 'center',
                         flex: 1,
-                        marginRight: 12,
+                        marginRight: 10,
                       }}
                     >
                       <View
                         style={{
-                          width: 44,
-                          height: 44,
+                          width: 40,
+                          height: 40,
                           borderRadius: 12,
                           backgroundColor: '#ECFDF5',
                           borderColor: '#D1FAE5',
                           borderWidth: 1,
                           alignItems: 'center',
                           justifyContent: 'center',
-                          marginRight: 12,
+                          marginRight: 10,
+                          flexShrink: 0,
                         }}
                       >
-                        <Receipt size={20} color="#059669" />
+                        <Receipt size={18} color="#059669" />
                       </View>
 
                       <View style={{ flex: 1 }}>
                         <Text
+                          numberOfLines={1}
                           style={{
                             color: '#0F172A',
-                            fontSize: 15,
+                            fontSize: 14,
                             fontFamily: 'SpaceGrotesk_700Bold',
                           }}
                         >
@@ -951,9 +1140,10 @@ export default function HistoryScreen() {
                         </Text>
 
                         <Text
+                          numberOfLines={1}
                           style={{
                             color: '#64748B',
-                            fontSize: 12,
+                            fontSize: 11,
                             fontFamily: 'SpaceGrotesk_500Medium',
                             marginTop: 2,
                           }}
@@ -962,11 +1152,12 @@ export default function HistoryScreen() {
                         </Text>
 
                         <Text
+                          numberOfLines={1}
                           style={{
                             color: '#94A3B8',
-                            fontSize: 11,
+                            fontSize: 10,
                             fontFamily: 'SpaceGrotesk_400Regular',
-                            marginTop: 4,
+                            marginTop: 2,
                           }}
                         >
                           {entry.origin === 'qr_nfce'
@@ -976,11 +1167,13 @@ export default function HistoryScreen() {
                       </View>
                     </View>
 
-                    <View style={{ alignItems: 'flex-end' }}>
+                    <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                       <Text
+                        numberOfLines={1}
+                        adjustsFontSizeToFit
                         style={{
                           color: '#0F172A',
-                          fontSize: 17,
+                          fontSize: 15,
                           fontFamily: 'SpaceGrotesk_700Bold',
                         }}
                       >
@@ -997,14 +1190,14 @@ export default function HistoryScreen() {
                         <Text
                           style={{
                             color: '#059669',
-                            fontSize: 12,
+                            fontSize: 11,
                             fontFamily: 'SpaceGrotesk_700Bold',
-                            marginRight: 4,
+                            marginRight: 2,
                           }}
                         >
                           Ver itens
                         </Text>
-                        <ChevronRight size={14} color="#059669" />
+                        <ChevronRight size={13} color="#059669" />
                       </View>
                     </View>
                   </TouchableOpacity>
@@ -1027,7 +1220,7 @@ export default function HistoryScreen() {
             {/* Barra Superior */}
             <View
               style={{
-                paddingHorizontal: 20,
+                paddingHorizontal: 16,
                 paddingTop: 12,
                 paddingBottom: 14,
                 flexDirection: 'row',
@@ -1041,8 +1234,8 @@ export default function HistoryScreen() {
               <TouchableOpacity
                 onPress={() => setDetailModalOpen(false)}
                 style={{
-                  width: 40,
-                  height: 40,
+                  width: 38,
+                  height: 38,
                   borderRadius: 12,
                   backgroundColor: '#F1F5F9',
                   alignItems: 'center',
@@ -1057,20 +1250,20 @@ export default function HistoryScreen() {
               <Text
                 style={{
                   color: '#0F172A',
-                  fontSize: 18,
+                  fontSize: 17,
                   fontFamily: 'SpaceGrotesk_700Bold',
                 }}
               >
                 Detalhes do Cupom
               </Text>
 
-              <View style={{ width: 40 }} />
+              <View style={{ width: 38 }} />
             </View>
 
             <ScrollView
-              style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
+              style={{ flex: 1, paddingHorizontal: 16, paddingTop: 14 }}
               showsVerticalScrollIndicator={false}
-              contentContainerStyle={{ paddingBottom: 120 }}
+              contentContainerStyle={{ paddingBottom: 110 }}
             >
               {/* Cartão do Estabelecimento */}
               <View
@@ -1078,27 +1271,37 @@ export default function HistoryScreen() {
                   backgroundColor: '#FFFFFF',
                   borderColor: '#E2E8F0',
                   borderWidth: 1,
-                  borderRadius: 24,
-                  padding: 20,
-                  marginBottom: 20,
+                  borderRadius: 20,
+                  padding: 16,
+                  marginBottom: 16,
                 }}
               >
                 <View style={{ marginBottom: 12 }}>
                   <View style={{ flexDirection: 'row', alignItems: 'center', marginBottom: 6 }}>
                     <Store size={18} color="#059669" />
                     <Text
+                      numberOfLines={2}
                       style={{
                         color: '#0F172A',
-                        fontSize: 18,
+                        fontSize: 17,
                         fontFamily: 'SpaceGrotesk_700Bold',
                         marginLeft: 8,
+                        flex: 1,
                       }}
                     >
                       {selectedPurchase.storeName}
                     </Text>
                   </View>
 
-                  <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 4 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      flexWrap: 'wrap',
+                      gap: 8,
+                      marginTop: 4,
+                    }}
+                  >
                     <View
                       style={{
                         flexDirection: 'row',
@@ -1109,13 +1312,13 @@ export default function HistoryScreen() {
                         borderRadius: 999,
                       }}
                     >
-                      <Calendar size={13} color="#64748B" />
+                      <Calendar size={12} color="#64748B" />
                       <Text
                         style={{
                           color: '#475569',
                           fontSize: 11,
                           fontFamily: 'SpaceGrotesk_600SemiBold',
-                          marginLeft: 6,
+                          marginLeft: 5,
                         }}
                       >
                         {selectedPurchase.date}
@@ -1175,13 +1378,14 @@ export default function HistoryScreen() {
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
+                    gap: 8,
                   }}
                 >
-                  <View>
+                  <View style={{ flex: 1 }}>
                     <Text
                       style={{
                         color: '#64748B',
-                        fontSize: 11,
+                        fontSize: 10,
                         fontFamily: 'SpaceGrotesk_600SemiBold',
                         textTransform: 'uppercase',
                       }}
@@ -1189,9 +1393,11 @@ export default function HistoryScreen() {
                       Total do Cupom
                     </Text>
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
                       style={{
                         color: '#059669',
-                        fontSize: 28,
+                        fontSize: 24,
                         fontFamily: 'SpaceGrotesk_700Bold',
                       }}
                     >
@@ -1212,7 +1418,7 @@ export default function HistoryScreen() {
                     <Text
                       style={{
                         color: '#0F172A',
-                        fontSize: 17,
+                        fontSize: 16,
                         fontFamily: 'SpaceGrotesk_700Bold',
                       }}
                     >
@@ -1234,7 +1440,7 @@ export default function HistoryScreen() {
                       alignItems: 'center',
                     }}
                   >
-                    <Barcode size={15} color="#64748B" />
+                    <Barcode size={14} color="#64748B" />
                     <Text
                       numberOfLines={1}
                       style={{
@@ -1256,13 +1462,13 @@ export default function HistoryScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
-                  marginBottom: 12,
+                  marginBottom: 10,
                 }}
               >
                 <Text
                   style={{
                     color: '#0F172A',
-                    fontSize: 17,
+                    fontSize: 16,
                     fontFamily: 'SpaceGrotesk_700Bold',
                   }}
                 >
@@ -1271,7 +1477,7 @@ export default function HistoryScreen() {
                 <Text
                   style={{
                     color: '#64748B',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontFamily: 'SpaceGrotesk_500Medium',
                   }}
                 >
@@ -1288,54 +1494,57 @@ export default function HistoryScreen() {
                       borderColor: '#E2E8F0',
                       borderWidth: 1,
                       borderRadius: 16,
-                      padding: 14,
+                      padding: 12,
                       flexDirection: 'row',
                       alignItems: 'center',
                       justifyContent: 'space-between',
                     }}
                   >
-                    <View style={{ flex: 1, marginRight: 12 }}>
+                    <View style={{ flex: 1, marginRight: 10 }}>
+                      <Text
+                        numberOfLines={2}
+                        style={{
+                          color: '#0F172A',
+                          fontSize: 14,
+                          fontFamily: 'SpaceGrotesk_700Bold',
+                          marginBottom: 4,
+                        }}
+                      >
+                        {item.name}
+                      </Text>
+
                       <View
                         style={{
                           flexDirection: 'row',
                           alignItems: 'center',
                           flexWrap: 'wrap',
-                          marginBottom: 4,
                           gap: 6,
                         }}
                       >
                         <Text
                           style={{
-                            color: '#0F172A',
-                            fontSize: 15,
-                            fontFamily: 'SpaceGrotesk_700Bold',
+                            color: '#64748B',
+                            fontSize: 11,
+                            fontFamily: 'SpaceGrotesk_500Medium',
                           }}
                         >
-                          {item.name}
+                          {item.quantity} {item.unit} × {formatCurrencyBRL(item.unitPrice)}
                         </Text>
                         <PriceBadge
                           currentPrice={item.unitPrice}
                           previousPrice={item.previousPrice}
                         />
                       </View>
-
-                      <Text
-                        style={{
-                          color: '#64748B',
-                          fontSize: 12,
-                          fontFamily: 'SpaceGrotesk_500Medium',
-                        }}
-                      >
-                        {item.quantity} {item.unit} × {formatCurrencyBRL(item.unitPrice)}
-                        {item.category ? ` • ${item.category}` : ''}
-                      </Text>
                     </View>
 
                     <Text
+                      numberOfLines={1}
+                      adjustsFontSizeToFit
                       style={{
                         color: '#0F172A',
-                        fontSize: 17,
+                        fontSize: 15,
                         fontFamily: 'SpaceGrotesk_700Bold',
+                        flexShrink: 0,
                       }}
                     >
                       {formatCurrencyBRL(item.totalPrice)}
@@ -1355,8 +1564,8 @@ export default function HistoryScreen() {
                 backgroundColor: '#FFFFFF',
                 borderTopWidth: 1,
                 borderTopColor: '#E2E8F0',
-                paddingHorizontal: 20,
-                paddingVertical: 14,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
               }}
             >
               <TouchableOpacity
@@ -1364,18 +1573,21 @@ export default function HistoryScreen() {
                 onPress={() => handleCloneToCurrent(selectedPurchase)}
                 style={{
                   backgroundColor: '#059669',
-                  paddingVertical: 15,
-                  borderRadius: 16,
+                  paddingVertical: 14,
+                  paddingHorizontal: 16,
+                  borderRadius: 14,
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexDirection: 'row',
                 }}
               >
-                <Copy size={18} color="#FFFFFF" />
+                <Copy size={17} color="#FFFFFF" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#FFFFFF',
-                    fontSize: 16,
+                    fontSize: 15,
                     fontFamily: 'SpaceGrotesk_700Bold',
                     marginLeft: 8,
                   }}

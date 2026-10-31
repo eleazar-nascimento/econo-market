@@ -7,6 +7,8 @@ import {
   TextInput,
   Modal,
   Alert,
+  KeyboardAvoidingView,
+  Platform,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -17,6 +19,9 @@ import {
   CheckCircle2,
   X,
   Calendar,
+  RotateCcw,
+  Trash2,
+  Database,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useShoppingStore } from '../../src/store/shoppingStore';
@@ -38,17 +43,21 @@ export default function ShoppingListScreen() {
     previousMonth,
     previousMonthTotal,
     purchases,
+    isDemoData,
     toggleCheck,
     removeItem,
     addItem,
     clonePreviousMonthList,
     cloneSpecificMonthList,
+    resetAllData,
+    restoreDemoData,
     getCurrentTotal,
     getCheckedTotal,
     getCheckedCount,
   } = useShoppingStore();
 
   const [isAddModalOpen, setIsAddModalOpen] = useState(false);
+  const [isResetModalOpen, setIsResetModalOpen] = useState(false);
   const [newItemName, setNewItemName] = useState('');
   const [newItemQty, setNewItemQty] = useState('1');
   const [newItemPrice, setNewItemPrice] = useState('');
@@ -76,12 +85,13 @@ export default function ShoppingListScreen() {
     addItem({
       name: newItemName.trim(),
       quantity: qty,
-      unit: newItemUnit,
+      unit: newItemUnit.trim() || 'UN',
       price,
       previousPrice: undefined,
       category: 'Geral',
     });
 
+    triggerSuccessHaptic();
     setNewItemName('');
     setNewItemPrice('');
     setNewItemQty('1');
@@ -93,8 +103,20 @@ export default function ShoppingListScreen() {
     cloneSpecificMonthList(monthId);
     Alert.alert(
       'Cesta Clonada!',
-      `Os itens do mês selecionado foram carregados para a sua lista de Novembro / 2026 com os últimos preços conhecidos.`
+      'Os itens do mês selecionado foram carregados para a sua lista atual com os últimos preços conhecidos.'
     );
+  };
+
+  const handleConfirmReset = () => {
+    triggerSuccessHaptic();
+    resetAllData();
+    setIsResetModalOpen(false);
+  };
+
+  const handleConfirmRestoreDemo = () => {
+    triggerSuccessHaptic();
+    restoreDemoData();
+    setIsResetModalOpen(false);
   };
 
   return (
@@ -102,11 +124,11 @@ export default function ShoppingListScreen() {
       style={{ flex: 1, backgroundColor: '#F8FAFC' }}
       edges={['top', 'left', 'right']}
     >
-      {/* Cabeçalho */}
+      {/* Cabeçalho Responsivo */}
       <View
         style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
+          paddingHorizontal: 16,
+          paddingTop: 10,
           paddingBottom: 10,
           flexDirection: 'row',
           alignItems: 'center',
@@ -116,22 +138,26 @@ export default function ShoppingListScreen() {
           backgroundColor: '#FFFFFF',
         }}
       >
-        <View>
+        <View style={{ flex: 1, marginRight: 8 }}>
           <Text
+            numberOfLines={1}
             style={{
               color: '#047857',
-              fontSize: 12,
+              fontSize: 11,
               fontFamily: 'SpaceGrotesk_700Bold',
               textTransform: 'uppercase',
-              letterSpacing: 0.8,
+              letterSpacing: 0.6,
             }}
           >
             {isCurrentActiveMonth ? 'Lista Ativa' : 'Arquivo Histórico'}
           </Text>
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
+            minimumFontScale={0.8}
             style={{
               color: '#0F172A',
-              fontSize: 22,
+              fontSize: 20,
               fontFamily: 'SpaceGrotesk_700Bold',
             }}
           >
@@ -139,7 +165,48 @@ export default function ShoppingListScreen() {
           </Text>
         </View>
 
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            gap: 6,
+            flexShrink: 0,
+          }}
+        >
+          {/* Botão Limpar Base / Gerenciar Dados de Teste */}
+          <TouchableOpacity
+            testID="btn-reset-db"
+            activeOpacity={0.7}
+            onPress={() => setIsResetModalOpen(true)}
+            style={{
+              height: 38,
+              paddingHorizontal: 10,
+              borderRadius: 10,
+              backgroundColor: isDemoData ? '#FEF2F2' : '#ECFDF5',
+              borderWidth: 1,
+              borderColor: isDemoData ? '#FECACA' : '#A7F3D0',
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            {isDemoData ? (
+              <Trash2 size={14} color="#DC2626" />
+            ) : (
+              <RotateCcw size={14} color="#059669" />
+            )}
+            <Text
+              style={{
+                fontSize: 11,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginLeft: 4,
+                color: isDemoData ? '#B91C1C' : '#047857',
+              }}
+            >
+              {isDemoData ? 'Zerar' : 'Demo'}
+            </Text>
+          </TouchableOpacity>
+
           {isCurrentActiveMonth ? (
             <>
               <TouchableOpacity
@@ -147,23 +214,23 @@ export default function ShoppingListScreen() {
                 activeOpacity={0.7}
                 onPress={clonePreviousMonthList}
                 style={{
+                  height: 38,
                   flexDirection: 'row',
                   alignItems: 'center',
                   backgroundColor: '#F1F5F9',
                   borderWidth: 1,
                   borderColor: '#E2E8F0',
-                  paddingHorizontal: 12,
-                  paddingVertical: 8,
-                  borderRadius: 12,
+                  paddingHorizontal: 10,
+                  borderRadius: 10,
                 }}
               >
-                <Copy size={15} color="#475569" />
+                <Copy size={14} color="#475569" />
                 <Text
                   style={{
                     color: '#334155',
-                    fontSize: 12,
+                    fontSize: 11,
                     fontFamily: 'SpaceGrotesk_700Bold',
-                    marginLeft: 6,
+                    marginLeft: 5,
                   }}
                 >
                   Repetir Mês
@@ -175,15 +242,15 @@ export default function ShoppingListScreen() {
                 activeOpacity={0.8}
                 onPress={() => setIsAddModalOpen(true)}
                 style={{
-                  width: 40,
-                  height: 40,
-                  borderRadius: 12,
+                  width: 38,
+                  height: 38,
+                  borderRadius: 10,
                   backgroundColor: '#059669',
                   alignItems: 'center',
                   justifyContent: 'center',
                 }}
               >
-                <Plus size={22} color="#FFFFFF" strokeWidth={2.5} />
+                <Plus size={20} color="#FFFFFF" strokeWidth={2.5} />
               </TouchableOpacity>
             </>
           ) : (
@@ -191,24 +258,24 @@ export default function ShoppingListScreen() {
               activeOpacity={0.7}
               onPress={() => handleCloneMonth(selectedMonthId)}
               style={{
+                height: 38,
                 flexDirection: 'row',
                 alignItems: 'center',
                 backgroundColor: '#059669',
-                paddingHorizontal: 14,
-                paddingVertical: 8,
-                borderRadius: 12,
+                paddingHorizontal: 12,
+                borderRadius: 10,
               }}
             >
-              <Copy size={15} color="#FFFFFF" />
+              <Copy size={14} color="#FFFFFF" />
               <Text
                 style={{
                   color: '#FFFFFF',
-                  fontSize: 12,
+                  fontSize: 11,
                   fontFamily: 'SpaceGrotesk_700Bold',
-                  marginLeft: 6,
+                  marginLeft: 5,
                 }}
               >
-                Clonar para Mês Atual
+                Clonar Cesta
               </Text>
             </TouchableOpacity>
           )}
@@ -219,7 +286,7 @@ export default function ShoppingListScreen() {
       <View
         style={{
           backgroundColor: '#FFFFFF',
-          paddingHorizontal: 20,
+          paddingHorizontal: 16,
           paddingVertical: 8,
           borderBottomWidth: 1,
           borderBottomColor: '#F1F5F9',
@@ -255,8 +322,8 @@ export default function ShoppingListScreen() {
                 {isCurrent && (
                   <View
                     style={{
-                      width: 8,
-                      height: 8,
+                      width: 7,
+                      height: 7,
                       borderRadius: 4,
                       marginRight: 6,
                       backgroundColor: isSelected ? '#FFFFFF' : '#10B981',
@@ -279,7 +346,7 @@ export default function ShoppingListScreen() {
       </View>
 
       <ScrollView
-        style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
+        style={{ flex: 1, paddingHorizontal: 16, paddingTop: 14 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 120 }}
       >
@@ -317,7 +384,7 @@ export default function ShoppingListScreen() {
                   <Text
                     style={{
                       color: '#1E293B',
-                      fontSize: 15,
+                      fontSize: 14,
                       fontFamily: 'SpaceGrotesk_600SemiBold',
                       marginLeft: 8,
                     }}
@@ -339,7 +406,7 @@ export default function ShoppingListScreen() {
               <View
                 style={{
                   width: '100%',
-                  height: 10,
+                  height: 9,
                   backgroundColor: '#F1F5F9',
                   borderRadius: 999,
                   overflow: 'hidden',
@@ -356,101 +423,208 @@ export default function ShoppingListScreen() {
               </View>
             </View>
 
-            {/* Itens Pendentes (A Comprar) */}
-            <View style={{ marginBottom: 24 }}>
+            {items.length === 0 ? (
+              /* Estado Vazio quando a Base foi Zerada */
               <View
                 style={{
-                  flexDirection: 'row',
+                  backgroundColor: '#FFFFFF',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  borderRadius: 20,
+                  padding: 24,
                   alignItems: 'center',
-                  justifyContent: 'space-between',
-                  marginBottom: 10,
+                  marginBottom: 20,
                 }}
               >
+                <View
+                  style={{
+                    width: 56,
+                    height: 56,
+                    borderRadius: 28,
+                    backgroundColor: '#ECFDF5',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                    marginBottom: 12,
+                  }}
+                >
+                  <Database size={26} color="#059669" />
+                </View>
                 <Text
                   style={{
                     color: '#0F172A',
                     fontSize: 17,
                     fontFamily: 'SpaceGrotesk_700Bold',
+                    textAlign: 'center',
                   }}
                 >
-                  A Comprar ({pendingItems.length})
+                  Base Limpa — Comece do Zero!
                 </Text>
-              </View>
-
-              {pendingItems.length === 0 ? (
-                <View
-                  style={{
-                    backgroundColor: '#ECFDF5',
-                    borderWidth: 1,
-                    borderStyle: 'dashed',
-                    borderColor: '#A7F3D0',
-                    borderRadius: 16,
-                    padding: 24,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                  }}
-                >
-                  <CheckCircle2 size={36} color="#059669" />
-                  <Text
-                    style={{
-                      color: '#0F172A',
-                      fontSize: 16,
-                      fontFamily: 'SpaceGrotesk_700Bold',
-                      marginTop: 8,
-                    }}
-                  >
-                    Tudo no carrinho!
-                  </Text>
-                  <Text
-                    style={{
-                      color: '#475569',
-                      fontSize: 12,
-                      fontFamily: 'SpaceGrotesk_400Regular',
-                      marginTop: 4,
-                      textAlign: 'center',
-                      maxWidth: 280,
-                    }}
-                  >
-                    Você conferiu toda a lista. No caixa, basta escanear a nota
-                    fiscal para registrar os preços finais.
-                  </Text>
-                </View>
-              ) : (
-                pendingItems.map((item) => (
-                  <ShoppingListItemCard
-                    key={item.id}
-                    item={item}
-                    onToggleCheck={toggleCheck}
-                    onDelete={removeItem}
-                  />
-                ))
-              )}
-            </View>
-
-            {/* Itens Já Marcados (No Carrinho) */}
-            {checkedItems.length > 0 && (
-              <View style={{ marginBottom: 16 }}>
                 <Text
                   style={{
                     color: '#64748B',
-                    fontSize: 17,
-                    fontFamily: 'SpaceGrotesk_700Bold',
-                    marginBottom: 10,
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_400Regular',
+                    textAlign: 'center',
+                    marginTop: 6,
+                    lineHeight: 19,
                   }}
                 >
-                  No Carrinho ({checkedItems.length}) —{' '}
-                  {formatCurrencyBRL(checkedTotal)}
+                  Sua lista está vazia para testes. Adicione seu primeiro produto
+                  manualmente ou escaneie uma nota fiscal.
                 </Text>
 
-                {checkedItems.map((item) => (
-                  <ShoppingListItemCard
-                    key={item.id}
-                    item={item}
-                    onToggleCheck={toggleCheck}
-                    onDelete={removeItem}
-                  />
-                ))}
+                <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => setIsAddModalOpen(true)}
+                    style={{
+                      backgroundColor: '#059669',
+                      paddingVertical: 13,
+                      borderRadius: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <Plus size={18} color="#FFFFFF" />
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: 14,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginLeft: 8,
+                      }}
+                    >
+                      Adicionar Primeiro Produto
+                    </Text>
+                  </TouchableOpacity>
+
+                  <TouchableOpacity
+                    activeOpacity={0.8}
+                    onPress={() => router.push('/(tabs)/scanner')}
+                    style={{
+                      backgroundColor: '#F1F5F9',
+                      borderWidth: 1,
+                      borderColor: '#E2E8F0',
+                      paddingVertical: 12,
+                      borderRadius: 12,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    <QrCode size={16} color="#0F172A" />
+                    <Text
+                      style={{
+                        color: '#0F172A',
+                        fontSize: 13,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginLeft: 8,
+                      }}
+                    >
+                      Escanear Nota Fiscal
+                    </Text>
+                  </TouchableOpacity>
+                </View>
               </View>
+            ) : (
+              <>
+                {/* Itens Pendentes (A Comprar) */}
+                <View style={{ marginBottom: 20 }}>
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      marginBottom: 10,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: '#0F172A',
+                        fontSize: 16,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                      }}
+                    >
+                      A Comprar ({pendingItems.length})
+                    </Text>
+                  </View>
+
+                  {pendingItems.length === 0 ? (
+                    <View
+                      style={{
+                        backgroundColor: '#ECFDF5',
+                        borderWidth: 1,
+                        borderStyle: 'dashed',
+                        borderColor: '#A7F3D0',
+                        borderRadius: 16,
+                        padding: 20,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                      }}
+                    >
+                      <CheckCircle2 size={32} color="#059669" />
+                      <Text
+                        style={{
+                          color: '#0F172A',
+                          fontSize: 15,
+                          fontFamily: 'SpaceGrotesk_700Bold',
+                          marginTop: 8,
+                        }}
+                      >
+                        Tudo no carrinho!
+                      </Text>
+                      <Text
+                        style={{
+                          color: '#475569',
+                          fontSize: 12,
+                          fontFamily: 'SpaceGrotesk_400Regular',
+                          marginTop: 4,
+                          textAlign: 'center',
+                        }}
+                      >
+                        Você conferiu toda a lista. No caixa, basta escanear a
+                        nota fiscal para registrar os preços finais.
+                      </Text>
+                    </View>
+                  ) : (
+                    pendingItems.map((item) => (
+                      <ShoppingListItemCard
+                        key={item.id}
+                        item={item}
+                        onToggleCheck={toggleCheck}
+                        onDelete={removeItem}
+                      />
+                    ))
+                  )}
+                </View>
+
+                {/* Itens Já Marcados (No Carrinho) */}
+                {checkedItems.length > 0 && (
+                  <View style={{ marginBottom: 16 }}>
+                    <Text
+                      style={{
+                        color: '#64748B',
+                        fontSize: 15,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginBottom: 10,
+                      }}
+                    >
+                      No Carrinho ({checkedItems.length}) —{' '}
+                      {formatCurrencyBRL(checkedTotal)}
+                    </Text>
+
+                    {checkedItems.map((item) => (
+                      <ShoppingListItemCard
+                        key={item.id}
+                        item={item}
+                        onToggleCheck={toggleCheck}
+                        onDelete={removeItem}
+                      />
+                    ))}
+                  </View>
+                )}
+              </>
             )}
           </View>
         ) : (
@@ -471,17 +645,27 @@ export default function ShoppingListScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'space-between',
+                  flexWrap: 'wrap',
+                  gap: 8,
                   marginBottom: 8,
                 }}
               >
-                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                  <Calendar size={18} color="#059669" />
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    flex: 1,
+                  }}
+                >
+                  <Calendar size={17} color="#059669" />
                   <Text
+                    numberOfLines={1}
                     style={{
                       color: '#0F172A',
-                      fontSize: 17,
+                      fontSize: 16,
                       fontFamily: 'SpaceGrotesk_700Bold',
                       marginLeft: 8,
+                      flex: 1,
                     }}
                   >
                     Compra de {selectedMonthObj.label}
@@ -500,7 +684,7 @@ export default function ShoppingListScreen() {
                   <Text
                     style={{
                       color: '#047857',
-                      fontSize: 12,
+                      fontSize: 11,
                       fontFamily: 'SpaceGrotesk_700Bold',
                     }}
                   >
@@ -512,7 +696,7 @@ export default function ShoppingListScreen() {
               <Text
                 style={{
                   color: '#64748B',
-                  fontSize: 15,
+                  fontSize: 14,
                   fontFamily: 'SpaceGrotesk_400Regular',
                 }}
               >
@@ -531,20 +715,23 @@ export default function ShoppingListScreen() {
                 activeOpacity={0.8}
                 onPress={() => handleCloneMonth(selectedMonthId)}
                 style={{
-                  marginTop: 14,
+                  marginTop: 12,
                   backgroundColor: '#059669',
                   paddingVertical: 12,
+                  paddingHorizontal: 12,
                   borderRadius: 12,
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexDirection: 'row',
                 }}
               >
-                <Copy size={16} color="#FFFFFF" />
+                <Copy size={15} color="#FFFFFF" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#FFFFFF',
-                    fontSize: 14,
+                    fontSize: 13,
                     fontFamily: 'SpaceGrotesk_700Bold',
                     marginLeft: 8,
                   }}
@@ -560,9 +747,9 @@ export default function ShoppingListScreen() {
             <Text
               style={{
                 color: '#0F172A',
-                fontSize: 17,
+                fontSize: 16,
                 fontFamily: 'SpaceGrotesk_700Bold',
-                marginBottom: 12,
+                marginBottom: 10,
               }}
             >
               Produtos Registrados neste Mês
@@ -577,17 +764,18 @@ export default function ShoppingListScreen() {
                     borderWidth: 1,
                     borderColor: '#E2E8F0',
                     borderRadius: 16,
-                    padding: 16,
+                    padding: 14,
                     flexDirection: 'row',
                     alignItems: 'center',
                     justifyContent: 'space-between',
                   }}
                 >
-                  <View style={{ flex: 1, marginRight: 12 }}>
+                  <View style={{ flex: 1, marginRight: 10 }}>
                     <Text
+                      numberOfLines={2}
                       style={{
                         color: '#0F172A',
-                        fontSize: 16,
+                        fontSize: 15,
                         fontFamily: 'SpaceGrotesk_700Bold',
                         marginBottom: 2,
                       }}
@@ -607,10 +795,12 @@ export default function ShoppingListScreen() {
                   </View>
 
                   <Text
+                    numberOfLines={1}
                     style={{
                       color: '#0F172A',
-                      fontSize: 17,
+                      fontSize: 16,
                       fontFamily: 'SpaceGrotesk_700Bold',
+                      flexShrink: 0,
                     }}
                   >
                     {formatCurrencyBRL(item.totalPrice)}
@@ -633,18 +823,19 @@ export default function ShoppingListScreen() {
             backgroundColor: '#FFFFFF',
             borderTopWidth: 1,
             borderTopColor: '#E2E8F0',
-            paddingHorizontal: 20,
-            paddingVertical: 14,
+            paddingHorizontal: 16,
+            paddingVertical: 12,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
           }}
         >
-          <View>
+          <View style={{ flex: 1, marginRight: 12 }}>
             <Text
+              numberOfLines={1}
               style={{
                 color: '#64748B',
-                fontSize: 11,
+                fontSize: 10,
                 fontFamily: 'SpaceGrotesk_600SemiBold',
                 textTransform: 'uppercase',
               }}
@@ -652,9 +843,11 @@ export default function ShoppingListScreen() {
               Subtotal no Carrinho
             </Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={{
                 color: '#0F172A',
-                fontSize: 22,
+                fontSize: 20,
                 fontFamily: 'SpaceGrotesk_700Bold',
               }}
             >
@@ -669,18 +862,19 @@ export default function ShoppingListScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               backgroundColor: '#059669',
-              paddingHorizontal: 16,
-              paddingVertical: 12,
+              paddingHorizontal: 14,
+              paddingVertical: 11,
               borderRadius: 12,
+              flexShrink: 0,
             }}
           >
-            <QrCode size={18} color="#FFFFFF" />
+            <QrCode size={17} color="#FFFFFF" />
             <Text
               style={{
                 color: '#FFFFFF',
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 8,
+                marginLeft: 7,
               }}
             >
               Escanear Nota
@@ -689,9 +883,10 @@ export default function ShoppingListScreen() {
         </View>
       )}
 
-      {/* Modal para Adicionar Produto */}
+      {/* Modal para Adicionar Produto (Responsivo para Telas Pequenas) */}
       <Modal visible={isAddModalOpen} transparent animationType="slide">
-        <View
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : undefined}
           style={{
             flex: 1,
             backgroundColor: 'rgba(15, 23, 42, 0.45)',
@@ -703,7 +898,7 @@ export default function ShoppingListScreen() {
               backgroundColor: '#FFFFFF',
               borderTopLeftRadius: 24,
               borderTopRightRadius: 24,
-              padding: 24,
+              padding: 20,
               borderTopWidth: 1,
               borderTopColor: '#E2E8F0',
             }}
@@ -713,13 +908,13 @@ export default function ShoppingListScreen() {
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
-                marginBottom: 16,
+                marginBottom: 14,
               }}
             >
               <Text
                 style={{
                   color: '#0F172A',
-                  fontSize: 19,
+                  fontSize: 18,
                   fontFamily: 'SpaceGrotesk_700Bold',
                 }}
               >
@@ -733,7 +928,7 @@ export default function ShoppingListScreen() {
             <Text
               style={{
                 color: '#334155',
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_600SemiBold',
                 marginBottom: 6,
               }}
@@ -750,21 +945,22 @@ export default function ShoppingListScreen() {
                 borderWidth: 1,
                 borderColor: '#E2E8F0',
                 borderRadius: 12,
-                paddingHorizontal: 16,
-                paddingVertical: 12,
+                paddingHorizontal: 14,
+                paddingVertical: 11,
                 color: '#0F172A',
                 fontSize: 15,
                 fontFamily: 'SpaceGrotesk_500Medium',
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             />
 
-            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
+            {/* Linha 2: Quantidade + Unidade (2 colunas amplas) */}
+            <View style={{ flexDirection: 'row', gap: 10, marginBottom: 12 }}>
               <View style={{ flex: 1 }}>
                 <Text
                   style={{
                     color: '#334155',
-                    fontSize: 14,
+                    fontSize: 13,
                     fontFamily: 'SpaceGrotesk_600SemiBold',
                     marginBottom: 6,
                   }}
@@ -780,8 +976,8 @@ export default function ShoppingListScreen() {
                     borderWidth: 1,
                     borderColor: '#E2E8F0',
                     borderRadius: 12,
-                    paddingHorizontal: 16,
-                    paddingVertical: 12,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
                     color: '#0F172A',
                     fontSize: 15,
                     fontFamily: 'SpaceGrotesk_500Medium',
@@ -793,12 +989,12 @@ export default function ShoppingListScreen() {
                 <Text
                   style={{
                     color: '#334155',
-                    fontSize: 14,
+                    fontSize: 13,
                     fontFamily: 'SpaceGrotesk_600SemiBold',
                     marginBottom: 6,
                   }}
                 >
-                  Unidade
+                  Unidade (UN, KG, L)
                 </Text>
                 <TextInput
                   value={newItemUnit}
@@ -810,45 +1006,46 @@ export default function ShoppingListScreen() {
                     borderWidth: 1,
                     borderColor: '#E2E8F0',
                     borderRadius: 12,
-                    paddingHorizontal: 16,
-                    paddingVertical: 12,
+                    paddingHorizontal: 14,
+                    paddingVertical: 11,
                     color: '#0F172A',
                     fontSize: 15,
                     fontFamily: 'SpaceGrotesk_500Medium',
                   }}
                 />
               </View>
+            </View>
 
-              <View style={{ flex: 1 }}>
-                <Text
-                  style={{
-                    color: '#334155',
-                    fontSize: 14,
-                    fontFamily: 'SpaceGrotesk_600SemiBold',
-                    marginBottom: 6,
-                  }}
-                >
-                  Preço Estimado
-                </Text>
-                <TextInput
-                  value={newItemPrice}
-                  onChangeText={setNewItemPrice}
-                  keyboardType="numeric"
-                  placeholder="0,00"
-                  placeholderTextColor="#94A3B8"
-                  style={{
-                    backgroundColor: '#F8FAFC',
-                    borderWidth: 1,
-                    borderColor: '#E2E8F0',
-                    borderRadius: 12,
-                    paddingHorizontal: 16,
-                    paddingVertical: 12,
-                    color: '#0F172A',
-                    fontSize: 15,
-                    fontFamily: 'SpaceGrotesk_500Medium',
-                  }}
-                />
-              </View>
+            {/* Linha 3: Preço Unitário em largura total */}
+            <View style={{ marginBottom: 18 }}>
+              <Text
+                style={{
+                  color: '#334155',
+                  fontSize: 13,
+                  fontFamily: 'SpaceGrotesk_600SemiBold',
+                  marginBottom: 6,
+                }}
+              >
+                Preço Unitário Estimado (R$)
+              </Text>
+              <TextInput
+                value={newItemPrice}
+                onChangeText={setNewItemPrice}
+                keyboardType="numeric"
+                placeholder="0,00"
+                placeholderTextColor="#94A3B8"
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  borderRadius: 12,
+                  paddingHorizontal: 14,
+                  paddingVertical: 11,
+                  color: '#0F172A',
+                  fontSize: 15,
+                  fontFamily: 'SpaceGrotesk_500Medium',
+                }}
+              />
             </View>
 
             <TouchableOpacity
@@ -865,13 +1062,154 @@ export default function ShoppingListScreen() {
               <Text
                 style={{
                   color: '#FFFFFF',
-                  fontSize: 16,
+                  fontSize: 15,
                   fontFamily: 'SpaceGrotesk_700Bold',
                 }}
               >
                 Adicionar à Lista
               </Text>
             </TouchableOpacity>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* Modal para Limpar Base (Começar do Zero) ou Restaurar Dados Demo */}
+      <Modal visible={isResetModalOpen} transparent animationType="fade">
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 23, 42, 0.5)',
+            alignItems: 'center',
+            justifyContent: 'center',
+            padding: 20,
+          }}
+        >
+          <View
+            style={{
+              width: '100%',
+              maxWidth: 380,
+              backgroundColor: '#FFFFFF',
+              borderRadius: 24,
+              padding: 22,
+              borderWidth: 1,
+              borderColor: '#E2E8F0',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                <Database size={20} color="#059669" />
+                <Text
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 17,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Base de Dados & Testes
+                </Text>
+              </View>
+              <TouchableOpacity onPress={() => setIsResetModalOpen(false)}>
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <Text
+              style={{
+                color: '#475569',
+                fontSize: 13,
+                fontFamily: 'SpaceGrotesk_400Regular',
+                lineHeight: 19,
+                marginBottom: 18,
+              }}
+            >
+              Você pode limpar todos os itens e comprovantes para testar o
+              aplicativo do zero, ou restaurar a base demonstrativa de 6 meses a
+              qualquer momento.
+            </Text>
+
+            <View style={{ gap: 10 }}>
+              <TouchableOpacity
+                testID="btn-confirm-reset-zero"
+                activeOpacity={0.8}
+                onPress={handleConfirmReset}
+                style={{
+                  backgroundColor: '#DC2626',
+                  paddingVertical: 13,
+                  paddingHorizontal: 14,
+                  borderRadius: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Trash2 size={16} color="#FFFFFF" />
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Limpar Base (Começar do Zero)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                testID="btn-confirm-restore-demo"
+                activeOpacity={0.8}
+                onPress={handleConfirmRestoreDemo}
+                style={{
+                  backgroundColor: '#ECFDF5',
+                  borderWidth: 1,
+                  borderColor: '#A7F3D0',
+                  paddingVertical: 13,
+                  paddingHorizontal: 14,
+                  borderRadius: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <RotateCcw size={16} color="#059669" />
+                <Text
+                  style={{
+                    color: '#047857',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Restaurar Dados Demo (6 Meses)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                onPress={() => setIsResetModalOpen(false)}
+                style={{
+                  paddingVertical: 10,
+                  alignItems: 'center',
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#64748B',
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                  }}
+                >
+                  Cancelar
+                </Text>
+              </TouchableOpacity>
+            </View>
           </View>
         </View>
       </Modal>

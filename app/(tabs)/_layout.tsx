@@ -1,8 +1,12 @@
 import React from 'react';
 import { Tabs } from 'expo-router';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ShoppingBag, ArrowUpDown, QrCode, History } from 'lucide-react-native';
 
 export default function TabLayout() {
+  const insets = useSafeAreaInsets();
+  const bottomPadding = Math.max(insets.bottom, 8);
+
   return (
     <Tabs
       screenOptions={{
@@ -11,9 +15,9 @@ export default function TabLayout() {
           backgroundColor: '#FFFFFF',
           borderTopColor: '#E2E8F0',
           borderTopWidth: 1,
-          height: 64,
-          paddingBottom: 8,
-          paddingTop: 8,
+          height: 56 + bottomPadding,
+          paddingBottom: bottomPadding,
+          paddingTop: 6,
           elevation: 4,
           shadowColor: '#0F172A',
           shadowOffset: { width: 0, height: -2 },
@@ -32,36 +36,28 @@ export default function TabLayout() {
         name="index"
         options={{
           title: 'Lista',
-          tabBarIcon: ({ color, size }) => (
-            <ShoppingBag size={22} color={color} />
-          ),
+          tabBarIcon: ({ color }) => <ShoppingBag size={21} color={color} />,
         }}
       />
       <Tabs.Screen
         name="comparison"
         options={{
           title: 'Comparativo',
-          tabBarIcon: ({ color, size }) => (
-            <ArrowUpDown size={22} color={color} />
-          ),
+          tabBarIcon: ({ color }) => <ArrowUpDown size={21} color={color} />,
         }}
       />
       <Tabs.Screen
         name="scanner"
         options={{
           title: 'Escanear',
-          tabBarIcon: ({ color, size }) => (
-            <QrCode size={22} color={color} />
-          ),
+          tabBarIcon: ({ color }) => <QrCode size={21} color={color} />,
         }}
       />
       <Tabs.Screen
         name="history"
         options={{
           title: 'Histórico',
-          tabBarIcon: ({ color, size }) => (
-            <History size={22} color={color} />
-          ),
+          tabBarIcon: ({ color }) => <History size={21} color={color} />,
         }}
       />
     </Tabs>
