@@ -7,7 +7,6 @@ import {
   Minus,
   Sparkles,
   ArrowRight,
-  Filter,
 } from 'lucide-react-native';
 import { useShoppingStore } from '../../src/store/shoppingStore';
 import { MonthComparisonBanner } from '../../src/components/MonthComparisonBanner';
@@ -27,7 +26,7 @@ export default function ComparisonScreen() {
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
   const currentTotal = getCurrentTotal();
 
-  // Processa e classifica os itens
+  // Classifica os itens mês a mês
   const analyzedItems = items.map((item) => {
     const prev = item.previousPrice;
     if (!prev || prev <= 0) {
@@ -65,7 +64,7 @@ export default function ComparisonScreen() {
     return true;
   });
 
-  // Cálculo da economia líquida nos itens comparáveis
+  // Economia e custo extra em R$
   const totalSaved = cheaperItems.reduce(
     (acc, i) => acc + Math.abs(i.diff) * i.quantity,
     0
@@ -76,13 +75,13 @@ export default function ComparisonScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-grayscale-800" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
       {/* Cabeçalho */}
-      <View className="px-5 pt-3 pb-3 border-b border-grayscale-700">
-        <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+      <View className="px-5 pt-3 pb-3.5 border-b border-slate-200 bg-white">
+        <Text className="text-emerald-700 text-caption font-bold uppercase tracking-wider">
           Inteligência de Preços
         </Text>
-        <Text className="text-grayscale-100 text-title-2 font-bold">
+        <Text className="text-slate-900 text-title-2 font-bold">
           Comparativo Mês a Mês
         </Text>
       </View>
@@ -100,34 +99,34 @@ export default function ComparisonScreen() {
           previousMonthName={previousMonth}
         />
 
-        {/* Cards Rápidos de Impacto Financeiro */}
+        {/* Cards Rápidos de Economia & Inflação */}
         <View className="flex-row gap-3 mb-5">
-          <View className="flex-1 bg-grayscale-700 border border-savings-green/30 rounded-xl p-3">
+          <View className="flex-1 bg-white border border-emerald-200 rounded-2xl p-3.5 shadow-xs">
             <View className="flex-row items-center mb-1">
-              <TrendingDown size={16} color="#10B981" />
-              <Text className="text-savings-green text-caption font-bold ml-1.5">
+              <TrendingDown size={16} color="#059669" />
+              <Text className="text-emerald-700 text-caption font-bold ml-1.5">
                 Economia Achada
               </Text>
             </View>
-            <Text className="text-grayscale-100 text-title-3 font-bold">
+            <Text className="text-slate-900 text-title-3 font-bold">
               {formatCurrencyBRL(totalSaved)}
             </Text>
-            <Text className="text-grayscale-400 text-caption mt-0.5">
+            <Text className="text-slate-500 text-caption mt-0.5">
               {cheaperItems.length} itens mais baratos
             </Text>
           </View>
 
-          <View className="flex-1 bg-grayscale-700 border border-inflation-red/30 rounded-xl p-3">
+          <View className="flex-1 bg-white border border-rose-200 rounded-2xl p-3.5 shadow-xs">
             <View className="flex-row items-center mb-1">
-              <TrendingUp size={16} color="#EF4444" />
-              <Text className="text-inflation-red text-caption font-bold ml-1.5">
+              <TrendingUp size={16} color="#DC2626" />
+              <Text className="text-rose-700 text-caption font-bold ml-1.5">
                 Subiram de Preço
               </Text>
             </View>
-            <Text className="text-grayscale-100 text-title-3 font-bold">
+            <Text className="text-slate-900 text-title-3 font-bold">
               {formatCurrencyBRL(totalExtraCost)}
             </Text>
-            <Text className="text-grayscale-400 text-caption mt-0.5">
+            <Text className="text-slate-500 text-caption mt-0.5">
               {expensiveItems.length} itens inflacionados
             </Text>
           </View>
@@ -144,13 +143,13 @@ export default function ComparisonScreen() {
             onPress={() => setActiveFilter('all')}
             className={`px-3.5 py-1.5 rounded-full border ${
               activeFilter === 'all'
-                ? 'bg-primary border-primary'
-                : 'bg-grayscale-700 border-grayscale-600'
+                ? 'bg-brand-600 border-brand-600'
+                : 'bg-white border-slate-200'
             }`}
           >
             <Text
-              className={`text-caption font-semibold ${
-                activeFilter === 'all' ? 'text-grayscale-900' : 'text-grayscale-300'
+              className={`text-caption font-bold ${
+                activeFilter === 'all' ? 'text-white' : 'text-slate-700'
               }`}
             >
               Todos ({analyzedItems.length})
@@ -161,19 +160,17 @@ export default function ComparisonScreen() {
             onPress={() => setActiveFilter('cheaper')}
             className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
               activeFilter === 'cheaper'
-                ? 'bg-savings-green border-savings-green'
-                : 'bg-grayscale-700 border-grayscale-600'
+                ? 'bg-emerald-600 border-emerald-600'
+                : 'bg-emerald-50 border-emerald-200'
             }`}
           >
             <TrendingDown
               size={14}
-              color={activeFilter === 'cheaper' ? '#080A0F' : '#10B981'}
+              color={activeFilter === 'cheaper' ? '#FFFFFF' : '#059669'}
             />
             <Text
-              className={`text-caption font-semibold ml-1.5 ${
-                activeFilter === 'cheaper'
-                  ? 'text-grayscale-900'
-                  : 'text-savings-green'
+              className={`text-caption font-bold ml-1.5 ${
+                activeFilter === 'cheaper' ? 'text-white' : 'text-emerald-700'
               }`}
             >
               Mais Baratos ({cheaperItems.length})
@@ -184,19 +181,17 @@ export default function ComparisonScreen() {
             onPress={() => setActiveFilter('expensive')}
             className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
               activeFilter === 'expensive'
-                ? 'bg-inflation-red border-inflation-red'
-                : 'bg-grayscale-700 border-grayscale-600'
+                ? 'bg-rose-600 border-rose-600'
+                : 'bg-rose-50 border-rose-200'
             }`}
           >
             <TrendingUp
               size={14}
-              color={activeFilter === 'expensive' ? '#080A0F' : '#EF4444'}
+              color={activeFilter === 'expensive' ? '#FFFFFF' : '#DC2626'}
             />
             <Text
-              className={`text-caption font-semibold ml-1.5 ${
-                activeFilter === 'expensive'
-                  ? 'text-grayscale-900'
-                  : 'text-inflation-red'
+              className={`text-caption font-bold ml-1.5 ${
+                activeFilter === 'expensive' ? 'text-white' : 'text-rose-700'
               }`}
             >
               Subiram ({expensiveItems.length})
@@ -207,19 +202,17 @@ export default function ComparisonScreen() {
             onPress={() => setActiveFilter('stable')}
             className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
               activeFilter === 'stable'
-                ? 'bg-grayscale-500 border-grayscale-400'
-                : 'bg-grayscale-700 border-grayscale-600'
+                ? 'bg-slate-700 border-slate-700'
+                : 'bg-slate-100 border-slate-200'
             }`}
           >
             <Minus
               size={14}
-              color={activeFilter === 'stable' ? '#080A0F' : '#94A3B8'}
+              color={activeFilter === 'stable' ? '#FFFFFF' : '#64748B'}
             />
             <Text
-              className={`text-caption font-semibold ml-1.5 ${
-                activeFilter === 'stable'
-                  ? 'text-grayscale-900'
-                  : 'text-grayscale-400'
+              className={`text-caption font-bold ml-1.5 ${
+                activeFilter === 'stable' ? 'text-white' : 'text-slate-700'
               }`}
             >
               Estáveis ({stableItems.length})
@@ -227,89 +220,89 @@ export default function ComparisonScreen() {
           </TouchableOpacity>
         </ScrollView>
 
-        {/* Lista Detalhada com Comparação Lado a Lado */}
+        {/* Lista Detalhada Lado a Lado */}
         <View className="gap-2.5">
           {filteredItems.map((item) => (
             <View
               key={item.id}
-              className="bg-grayscale-700 border border-grayscale-600 rounded-xl p-3.5"
+              className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs"
             >
-              <View className="flex-row items-start justify-between mb-2">
+              <View className="flex-row items-start justify-between mb-2.5">
                 <View className="flex-1 mr-2">
-                  <Text className="text-grayscale-100 text-body font-semibold">
+                  <Text className="text-slate-900 text-body font-bold">
                     {item.name}
                   </Text>
-                  <Text className="text-grayscale-400 text-caption">
+                  <Text className="text-slate-500 text-caption font-medium">
                     Qtd comprada: {item.quantity} {item.unit}
                   </Text>
                 </View>
 
                 {item.status === 'cheaper' && (
-                  <View className="bg-savings-green/20 border border-savings-green/40 px-2 py-0.5 rounded-full flex-row items-center">
-                    <TrendingDown size={12} color="#10B981" />
-                    <Text className="text-savings-green text-caption font-bold ml-1">
+                  <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex-row items-center">
+                    <TrendingDown size={12} color="#059669" />
+                    <Text className="text-emerald-700 text-caption font-bold ml-1">
                       {item.percent}%
                     </Text>
                   </View>
                 )}
 
                 {item.status === 'expensive' && (
-                  <View className="bg-inflation-red/20 border border-inflation-red/40 px-2 py-0.5 rounded-full flex-row items-center">
-                    <TrendingUp size={12} color="#EF4444" />
-                    <Text className="text-inflation-red text-caption font-bold ml-1">
+                  <View className="bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full flex-row items-center">
+                    <TrendingUp size={12} color="#DC2626" />
+                    <Text className="text-rose-700 text-caption font-bold ml-1">
                       +{item.percent}%
                     </Text>
                   </View>
                 )}
 
                 {item.status === 'stable' && (
-                  <View className="bg-grayscale-600/40 border border-grayscale-600 px-2 py-0.5 rounded-full flex-row items-center">
-                    <Minus size={12} color="#94A3B8" />
-                    <Text className="text-grayscale-400 text-caption font-medium ml-1">
+                  <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full flex-row items-center">
+                    <Minus size={12} color="#64748B" />
+                    <Text className="text-slate-600 text-caption font-medium ml-1">
                       Estável
                     </Text>
                   </View>
                 )}
 
                 {item.status === 'new' && (
-                  <View className="bg-purple-900/30 border border-purple-500/40 px-2 py-0.5 rounded-full flex-row items-center">
-                    <Sparkles size={12} color="#C084FC" />
-                    <Text className="text-purple-300 text-caption font-medium ml-1">
+                  <View className="bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full flex-row items-center">
+                    <Sparkles size={12} color="#7C3AED" />
+                    <Text className="text-purple-700 text-caption font-semibold ml-1">
                       Novo
                     </Text>
                   </View>
                 )}
               </View>
 
-              {/* Comparativo de Preço: Mês Passado vs Este Mês */}
-              <View className="flex-row items-center justify-between bg-grayscale-800/80 rounded-lg p-2.5">
+              {/* Lado a Lado: Mês Passado vs Este Mês */}
+              <View className="flex-row items-center justify-between bg-slate-50 border border-slate-100 rounded-xl p-3">
                 <View>
-                  <Text className="text-grayscale-500 text-caption">Mês Anterior</Text>
-                  <Text className="text-grayscale-300 text-callout font-medium">
+                  <Text className="text-slate-500 text-caption font-medium">Mês Anterior</Text>
+                  <Text className="text-slate-700 text-callout font-semibold">
                     {item.previousPrice
                       ? formatCurrencyBRL(item.previousPrice)
                       : '—'}
                   </Text>
                 </View>
 
-                <ArrowRight size={16} color="#64748B" />
+                <ArrowRight size={16} color="#94A3B8" />
 
                 <View>
-                  <Text className="text-grayscale-500 text-caption">Preço Atual</Text>
-                  <Text className="text-grayscale-100 text-callout font-bold">
+                  <Text className="text-slate-500 text-caption font-medium">Preço Atual</Text>
+                  <Text className="text-slate-900 text-callout font-bold">
                     {formatCurrencyBRL(item.price)}
                   </Text>
                 </View>
 
                 <View className="items-end">
-                  <Text className="text-grayscale-500 text-caption">Impacto Total</Text>
+                  <Text className="text-slate-500 text-caption font-medium">Diferença</Text>
                   <Text
                     className={`text-callout font-bold ${
                       item.diff < 0
-                        ? 'text-savings-green'
+                        ? 'text-emerald-600'
                         : item.diff > 0
-                        ? 'text-inflation-red'
-                        : 'text-grayscale-300'
+                        ? 'text-rose-600'
+                        : 'text-slate-600'
                     }`}
                   >
                     {item.diff === 0
@@ -327,4 +320,3 @@ export default function ComparisonScreen() {
     </SafeAreaView>
   );
 }
-

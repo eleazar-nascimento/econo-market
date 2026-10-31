@@ -3,12 +3,9 @@ import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
   Calendar,
-  Store,
-  ChevronRight,
+  Receipt,
   TrendingDown,
   TrendingUp,
-  Receipt,
-  FileSpreadsheet,
 } from 'lucide-react-native';
 import { formatCurrencyBRL } from '../../src/services/pricingService';
 
@@ -58,13 +55,13 @@ const SAMPLE_HISTORY: PurchaseHistoryEntry[] = [
 
 export default function HistoryScreen() {
   return (
-    <SafeAreaView className="flex-1 bg-grayscale-800" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
       {/* Cabeçalho */}
-      <View className="px-5 pt-3 pb-3 border-b border-grayscale-700">
-        <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+      <View className="px-5 pt-3 pb-3.5 border-b border-slate-200 bg-white">
+        <Text className="text-emerald-700 text-caption font-bold uppercase tracking-wider">
           Registros Salvos
         </Text>
-        <Text className="text-grayscale-100 text-title-2 font-bold">
+        <Text className="text-slate-900 text-title-2 font-bold">
           Histórico de Compras
         </Text>
       </View>
@@ -74,31 +71,31 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* Card de Resumo Anual */}
-        <View className="bg-grayscale-700 border border-grayscale-600 rounded-2xl p-4 mb-5">
+        {/* Card de Resumo Anual / Trimestral */}
+        <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-5 shadow-sm">
           <View className="flex-row items-center justify-between mb-3">
             <View className="flex-row items-center">
-              <Calendar size={18} color="#10B981" />
-              <Text className="text-grayscale-200 text-headline font-semibold ml-2">
+              <Calendar size={18} color="#059669" />
+              <Text className="text-slate-800 text-headline font-bold ml-2">
                 Média Mensal
               </Text>
             </View>
-            <View className="bg-primary/15 border border-primary/30 px-2.5 py-0.5 rounded-full">
-              <Text className="text-primary text-caption font-semibold">
+            <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
+              <Text className="text-emerald-700 text-caption font-bold">
                 Últimos 3 Meses
               </Text>
             </View>
           </View>
 
-          <Text className="text-grayscale-100 text-large-title font-bold">
+          <Text className="text-slate-900 text-large-title font-bold">
             {formatCurrencyBRL(322.76)}
           </Text>
-          <Text className="text-grayscale-400 text-caption mt-1">
+          <Text className="text-slate-500 text-caption mt-1">
             Gasto médio mensal recorrente nos mesmos itens de cesta básica.
           </Text>
         </View>
 
-        <Text className="text-grayscale-300 text-headline font-semibold mb-3">
+        <Text className="text-slate-900 text-headline font-bold mb-3">
           Compras Anteriores
         </Text>
 
@@ -107,49 +104,49 @@ export default function HistoryScreen() {
             <TouchableOpacity
               key={entry.id}
               activeOpacity={0.7}
-              className="bg-grayscale-700 border border-grayscale-600 rounded-xl p-4 flex-row items-center justify-between"
+              className="bg-white border border-slate-200 rounded-2xl p-4 flex-row items-center justify-between shadow-2xs"
             >
               <View className="flex-row items-center flex-1 mr-3">
-                <View className="w-11 h-11 rounded-xl bg-grayscale-800 border border-grayscale-600 items-center justify-center mr-3">
-                  <Receipt size={20} color="#10B981" />
+                <View className="w-11 h-11 rounded-xl bg-emerald-50 border border-emerald-100 items-center justify-center mr-3">
+                  <Receipt size={20} color="#059669" />
                 </View>
 
                 <View className="flex-1">
-                  <Text className="text-grayscale-100 text-body font-semibold">
+                  <Text className="text-slate-900 text-body font-bold">
                     {entry.storeName}
                   </Text>
 
                   <View className="flex-row items-center mt-0.5">
-                    <Text className="text-grayscale-400 text-caption">
+                    <Text className="text-slate-500 text-caption font-medium">
                       {entry.date} • {entry.itemsCount} produtos
                     </Text>
                   </View>
 
                   <View className="flex-row items-center mt-1">
-                    <Text className="text-grayscale-500 text-caption">
-                      Fonte: {entry.origin === 'qr_nfce' ? 'QR Code NFC-e' : 'Foto com IA'}
+                    <Text className="text-slate-400 text-caption">
+                      Fonte: {entry.origin === 'qr_nfce' ? 'QR Code NFC-e' : 'Gemini Vision (Foto)'}
                     </Text>
                   </View>
                 </View>
               </View>
 
               <View className="items-end">
-                <Text className="text-grayscale-100 text-headline font-bold">
+                <Text className="text-slate-900 text-headline font-bold">
                   {formatCurrencyBRL(entry.total)}
                 </Text>
 
                 {entry.savingsComparedToPrevious && (
                   <View className="flex-row items-center mt-1">
                     {entry.savingsComparedToPrevious < 0 ? (
-                      <TrendingDown size={13} color="#10B981" />
+                      <TrendingDown size={13} color="#059669" />
                     ) : (
-                      <TrendingUp size={13} color="#EF4444" />
+                      <TrendingUp size={13} color="#DC2626" />
                     )}
                     <Text
-                      className={`text-caption font-semibold ml-1 ${
+                      className={`text-caption font-bold ml-1 ${
                         entry.savingsComparedToPrevious < 0
-                          ? 'text-savings-green'
-                          : 'text-inflation-red'
+                          ? 'text-emerald-700'
+                          : 'text-rose-700'
                       }`}
                     >
                       {entry.savingsComparedToPrevious < 0 ? 'Economizou' : '+Caro'}
@@ -164,4 +161,3 @@ export default function HistoryScreen() {
     </SafeAreaView>
   );
 }
-

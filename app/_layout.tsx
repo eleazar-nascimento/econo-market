@@ -1,5 +1,5 @@
 import '../global.css';
-import React, { useEffect } from 'react';
+import React from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator } from 'react-native';
@@ -21,19 +21,19 @@ export default function RootLayout() {
 
   if (!fontsLoaded) {
     return (
-      <View className="flex-1 bg-grayscale-800 items-center justify-center">
-        <ActivityIndicator size="large" color="#10B981" />
+      <View className="flex-1 bg-slate-50 items-center justify-center">
+        <ActivityIndicator size="large" color="#059669" />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-grayscale-800">
-      <StatusBar style="light" backgroundColor="#0F121A" />
+    <View className="flex-1 bg-slate-50">
+      <StatusBar style="dark" backgroundColor="#F8FAFC" />
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: '#0F121A' },
+          contentStyle: { backgroundColor: '#F8FAFC' },
           animation: 'fade_from_bottom',
         }}
       >
@@ -49,4 +49,3 @@ export default function RootLayout() {
     </View>
   );
 }
-

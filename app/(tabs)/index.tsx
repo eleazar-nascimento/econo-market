@@ -15,6 +15,7 @@ import {
   QrCode,
   CheckCircle2,
   X,
+  Sparkles,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useShoppingStore } from '../../src/store/shoppingStore';
@@ -71,14 +72,14 @@ export default function ShoppingListScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-grayscale-800" edges={['top', 'left', 'right']}>
-      {/* Cabeçalho */}
-      <View className="px-5 pt-3 pb-3 flex-row items-center justify-between border-b border-grayscale-700">
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
+      {/* Cabeçalho Fresh Market */}
+      <View className="px-5 pt-3 pb-3.5 flex-row items-center justify-between border-b border-slate-200 bg-white shadow-2xs">
         <View>
-          <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+          <Text className="text-emerald-700 text-caption font-bold uppercase tracking-wider">
             Compras do Mês
           </Text>
-          <Text className="text-grayscale-100 text-title-2 font-bold">
+          <Text className="text-slate-900 text-title-2 font-bold">
             {activeMonth}
           </Text>
         </View>
@@ -87,20 +88,20 @@ export default function ShoppingListScreen() {
           <TouchableOpacity
             activeOpacity={0.7}
             onPress={clonePreviousMonthList}
-            className="flex-row items-center bg-grayscale-700 border border-grayscale-600 px-3 py-2 rounded-xl"
+            className="flex-row items-center bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl"
           >
-            <Copy size={15} color="#94A3B8" />
-            <Text className="text-grayscale-300 text-caption font-semibold ml-1.5">
+            <Copy size={15} color="#475569" />
+            <Text className="text-slate-700 text-caption font-bold ml-1.5">
               Repetir Mês
             </Text>
           </TouchableOpacity>
 
           <TouchableOpacity
-            activeOpacity={0.7}
+            activeOpacity={0.8}
             onPress={() => setIsAddModalOpen(true)}
-            className="w-10 h-10 rounded-xl bg-primary items-center justify-center shadow-lg"
+            className="w-10 h-10 rounded-xl bg-brand-600 items-center justify-center shadow-sm"
           >
-            <Plus size={22} color="#080A0F" strokeWidth={2.5} />
+            <Plus size={22} color="#FFFFFF" strokeWidth={2.5} />
           </TouchableOpacity>
         </View>
       </View>
@@ -119,42 +120,42 @@ export default function ShoppingListScreen() {
         />
 
         {/* Barra de Progresso no Supermercado */}
-        <View className="bg-grayscale-700 border border-grayscale-600 rounded-xl p-3 mb-4">
+        <View className="bg-white border border-slate-200 rounded-2xl p-3.5 mb-4 shadow-sm">
           <View className="flex-row items-center justify-between mb-2">
             <View className="flex-row items-center">
-              <ShoppingCart size={16} color="#10B981" />
-              <Text className="text-grayscale-200 text-callout font-medium ml-2">
-                Progresso no Carrinho
+              <ShoppingCart size={16} color="#059669" />
+              <Text className="text-slate-800 text-callout font-semibold ml-2">
+                Itens no Carrinho
               </Text>
             </View>
-            <Text className="text-primary text-caption font-bold">
-              {checked} de {total} itens ({total > 0 ? Math.round((checked / total) * 100) : 0}%)
+            <Text className="text-emerald-700 text-caption font-bold">
+              {checked} de {total} ({total > 0 ? Math.round((checked / total) * 100) : 0}%)
             </Text>
           </View>
-          <View className="w-full h-2 bg-grayscale-800 rounded-full overflow-hidden">
+          <View className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
             <View
-              className="h-full bg-primary rounded-full transition-all"
+              className="h-full bg-brand-600 rounded-full transition-all"
               style={{ width: `${total > 0 ? (checked / total) * 100 : 0}%` }}
             />
           </View>
         </View>
 
-        {/* Itens Pendentes (A pegar) */}
+        {/* Itens Pendentes (A Comprar) */}
         <View className="mb-6">
           <View className="flex-row items-center justify-between mb-2.5">
-            <Text className="text-grayscale-300 text-headline font-semibold">
+            <Text className="text-slate-900 text-headline font-bold">
               A Comprar ({pendingItems.length})
             </Text>
           </View>
 
           {pendingItems.length === 0 ? (
-            <View className="bg-grayscale-700/50 border border-dashed border-grayscale-600 rounded-xl p-6 items-center justify-center">
-              <CheckCircle2 size={32} color="#10B981" />
-              <Text className="text-grayscale-200 text-body font-semibold mt-2">
+            <View className="bg-emerald-50/60 border border-dashed border-emerald-200 rounded-2xl p-6 items-center justify-center">
+              <CheckCircle2 size={36} color="#059669" />
+              <Text className="text-slate-900 text-body font-bold mt-2">
                 Tudo no carrinho!
               </Text>
-              <Text className="text-grayscale-400 text-caption mt-1 text-center">
-                Você já conferiu todos os itens da lista ou pode escanear a nota fiscal para fechar a compra.
+              <Text className="text-slate-600 text-caption mt-1 text-center max-w-xs">
+                Você conferiu toda a lista. No caixa, basta escanear a nota fiscal para registrar os preços finais.
               </Text>
             </View>
           ) : (
@@ -172,7 +173,7 @@ export default function ShoppingListScreen() {
         {/* Itens Já Marcados (No Carrinho) */}
         {checkedItems.length > 0 && (
           <View className="mb-4">
-            <Text className="text-grayscale-400 text-headline font-semibold mb-2.5">
+            <Text className="text-slate-500 text-headline font-bold mb-2.5">
               No Carrinho ({checkedItems.length}) — {formatCurrencyBRL(checkedTotal)}
             </Text>
 
@@ -188,13 +189,13 @@ export default function ShoppingListScreen() {
         )}
       </ScrollView>
 
-      {/* Sticky Bottom Bar - Resumo e Scanner */}
-      <View className="absolute bottom-0 left-0 right-0 bg-grayscale-900/95 border-t border-grayscale-700 px-5 py-3.5 flex-row items-center justify-between shadow-2xl">
+      {/* Sticky Bottom Bar - Polegar com Totalizador e Scanner */}
+      <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-5 py-3.5 flex-row items-center justify-between shadow-lg">
         <View>
-          <Text className="text-grayscale-400 text-caption uppercase font-medium">
+          <Text className="text-slate-500 text-caption uppercase font-semibold">
             Subtotal no Carrinho
           </Text>
-          <Text className="text-grayscale-100 text-title-2 font-bold">
+          <Text className="text-slate-900 text-title-2 font-bold">
             {formatCurrencyBRL(checkedTotal)}
           </Text>
         </View>
@@ -202,67 +203,67 @@ export default function ShoppingListScreen() {
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={() => router.push('/(tabs)/scanner')}
-          className="flex-row items-center bg-primary px-4 py-3 rounded-xl shadow-lg"
+          className="flex-row items-center bg-brand-600 px-4 py-3 rounded-xl shadow-sm"
         >
-          <QrCode size={18} color="#080A0F" />
-          <Text className="text-grayscale-900 font-bold text-callout ml-2">
+          <QrCode size={18} color="#FFFFFF" />
+          <Text className="text-white font-bold text-callout ml-2">
             Escanear Nota
           </Text>
         </TouchableOpacity>
       </View>
 
-      {/* Modal Rápido para Adicionar Item */}
+      {/* Modal para Adicionar Produto */}
       <Modal visible={isAddModalOpen} transparent animationType="slide">
-        <View className="flex-1 bg-black/70 justify-end">
-          <View className="bg-grayscale-800 border-t border-grayscale-600 rounded-t-3xl p-6">
+        <View className="flex-1 bg-black/40 justify-end">
+          <View className="bg-white rounded-t-3xl p-6 shadow-xl border-t border-slate-200">
             <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-grayscale-100 text-title-3 font-bold">
+              <Text className="text-slate-900 text-title-3 font-bold">
                 Novo Produto na Lista
               </Text>
               <TouchableOpacity onPress={() => setIsAddModalOpen(false)}>
-                <X size={22} color="#94A3B8" />
+                <X size={22} color="#64748B" />
               </TouchableOpacity>
             </View>
 
-            <Text className="text-grayscale-300 text-callout mb-1 font-medium">
+            <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
               Nome do Item
             </Text>
             <TextInput
               value={newItemName}
               onChangeText={setNewItemName}
-              placeholder="Ex: Café em Pó 500g"
-              placeholderTextColor="#64748B"
-              className="bg-grayscale-700 border border-grayscale-600 rounded-xl px-4 py-3 text-grayscale-100 text-body mb-4"
+              placeholder="Ex: Leite Desnatado 1L"
+              placeholderTextColor="#94A3B8"
+              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body mb-4"
             />
 
             <View className="flex-row gap-3 mb-6">
               <View className="flex-1">
-                <Text className="text-grayscale-300 text-callout mb-1 font-medium">
+                <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
                   Quantidade
                 </Text>
                 <TextInput
                   value={newItemQty}
                   onChangeText={setNewItemQty}
                   keyboardType="numeric"
-                  className="bg-grayscale-700 border border-grayscale-600 rounded-xl px-4 py-3 text-grayscale-100 text-body"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body"
                 />
               </View>
 
               <View className="flex-1">
-                <Text className="text-grayscale-300 text-callout mb-1 font-medium">
+                <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
                   Unidade
                 </Text>
                 <TextInput
                   value={newItemUnit}
                   onChangeText={setNewItemUnit}
                   placeholder="UN, KG..."
-                  placeholderTextColor="#64748B"
-                  className="bg-grayscale-700 border border-grayscale-600 rounded-xl px-4 py-3 text-grayscale-100 text-body"
+                  placeholderTextColor="#94A3B8"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body"
                 />
               </View>
 
               <View className="flex-1">
-                <Text className="text-grayscale-300 text-callout mb-1 font-medium">
+                <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
                   Preço Estimado
                 </Text>
                 <TextInput
@@ -270,8 +271,8 @@ export default function ShoppingListScreen() {
                   onChangeText={setNewItemPrice}
                   keyboardType="numeric"
                   placeholder="0,00"
-                  placeholderTextColor="#64748B"
-                  className="bg-grayscale-700 border border-grayscale-600 rounded-xl px-4 py-3 text-grayscale-100 text-body"
+                  placeholderTextColor="#94A3B8"
+                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body"
                 />
               </View>
             </View>
@@ -279,9 +280,9 @@ export default function ShoppingListScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleAddNewItem}
-              className="bg-primary py-3.5 rounded-xl items-center justify-center shadow-lg"
+              className="bg-brand-600 py-3.5 rounded-xl items-center justify-center shadow-sm"
             >
-              <Text className="text-grayscale-900 text-headline font-bold">
+              <Text className="text-white text-headline font-bold">
                 Adicionar à Lista
               </Text>
             </TouchableOpacity>
@@ -291,4 +292,3 @@ export default function ShoppingListScreen() {
     </SafeAreaView>
   );
 }
-

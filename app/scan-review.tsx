@@ -13,15 +13,13 @@ import {
   Trash2,
   Store,
   Calendar,
-  DollarSign,
-  TrendingDown,
-  TrendingUp,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useShoppingStore } from '../src/store/shoppingStore';
 import { ScannedInvoiceResult, ScannedInvoiceItem } from '../src/services/nfceParser';
 import { PriceBadge } from '../src/components/PriceBadge';
 import { formatCurrencyBRL } from '../src/services/pricingService';
+import { triggerSuccessHaptic } from '../src/utils/haptics';
 
 export default function ScanReviewScreen() {
   const router = useRouter();
@@ -49,6 +47,7 @@ export default function ScanReviewScreen() {
   };
 
   const handleConfirmAndSave = () => {
+    triggerSuccessHaptic();
     importScannedInvoice({
       ...initialData,
       items,
@@ -56,8 +55,8 @@ export default function ScanReviewScreen() {
     });
 
     Alert.alert(
-      'Compra Registrada!',
-      `${items.length} produtos adicionados ao seu histórico e comparativo de preços atualizado com sucesso.`,
+      'Compra Registrada com Sucesso! 🎉',
+      `${items.length} produtos foram adicionados e o seu comparativo de preços já foi recalculado.`,
       [
         {
           text: 'Ver Minha Lista',
@@ -68,17 +67,17 @@ export default function ScanReviewScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-grayscale-800" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
       {/* Barra Superior */}
-      <View className="px-5 pt-3 pb-3 flex-row items-center justify-between border-b border-grayscale-700">
+      <View className="px-5 pt-3 pb-3.5 flex-row items-center justify-between border-b border-slate-200 bg-white shadow-2xs">
         <TouchableOpacity
           onPress={() => router.back()}
-          className="w-10 h-10 rounded-xl bg-grayscale-700 items-center justify-center border border-grayscale-600"
+          className="w-10 h-10 rounded-xl bg-slate-100 items-center justify-center border border-slate-200"
         >
-          <ArrowLeft size={20} color="#CBD5E1" />
+          <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
 
-        <Text className="text-grayscale-100 text-title-3 font-bold">
+        <Text className="text-slate-900 text-title-3 font-bold">
           Conferência da Nota
         </Text>
 
@@ -91,51 +90,51 @@ export default function ScanReviewScreen() {
         contentContainerStyle={{ paddingBottom: 110 }}
       >
         {/* Cartão de Resumo do Cupom */}
-        <View className="bg-grayscale-700 border border-grayscale-600 rounded-2xl p-4 mb-4">
+        <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4 shadow-sm">
           <View className="flex-row items-center justify-between mb-2">
             <View className="flex-row items-center">
-              <Store size={18} color="#10B981" />
-              <Text className="text-grayscale-100 text-headline font-bold ml-2">
+              <Store size={18} color="#059669" />
+              <Text className="text-slate-900 text-headline font-bold ml-2">
                 {storeName}
               </Text>
             </View>
-            <View className="flex-row items-center bg-grayscale-800 px-2.5 py-1 rounded-full">
-              <Calendar size={13} color="#94A3B8" />
-              <Text className="text-grayscale-300 text-caption font-medium ml-1.5">
+            <View className="flex-row items-center bg-slate-100 px-2.5 py-1 rounded-full">
+              <Calendar size={13} color="#64748B" />
+              <Text className="text-slate-600 text-caption font-semibold ml-1.5">
                 {date}
               </Text>
             </View>
           </View>
 
-          <View className="flex-row items-center justify-between pt-2 border-t border-grayscale-600 mt-2">
-            <Text className="text-grayscale-400 text-body">Total do Cupom:</Text>
-            <Text className="text-primary text-title-1 font-bold">
+          <View className="flex-row items-center justify-between pt-2.5 border-t border-slate-100 mt-2">
+            <Text className="text-slate-500 text-body font-medium">Total da Nota:</Text>
+            <Text className="text-brand-600 text-title-1 font-bold">
               {formatCurrencyBRL(calculatedTotal)}
             </Text>
           </View>
 
-          <View className="bg-primary/10 border border-primary/20 rounded-xl p-2.5 mt-3 flex-row items-center">
-            <CheckCircle2 size={16} color="#10B981" />
-            <Text className="text-primary text-caption font-medium ml-2 flex-1">
+          <View className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 mt-3 flex-row items-center">
+            <CheckCircle2 size={16} color="#059669" />
+            <Text className="text-emerald-800 text-caption font-semibold ml-2 flex-1">
               {items.length} itens detectados e prontos para alimentar a base de preços do mês!
             </Text>
           </View>
         </View>
 
-        <Text className="text-grayscale-300 text-headline font-semibold mb-3">
+        <Text className="text-slate-900 text-headline font-bold mb-3">
           Produtos Encontrados na Nota ({items.length})
         </Text>
 
-        {/* Lista de Itens Encontrados com Comparativo */}
+        {/* Lista de Itens Encontrados */}
         <View className="gap-2.5">
           {items.map((item) => (
             <View
               key={item.id}
-              className="bg-grayscale-700 border border-grayscale-600 rounded-xl p-3.5 flex-row items-center justify-between"
+              className="bg-white border border-slate-200 rounded-2xl p-4 flex-row items-center justify-between shadow-2xs"
             >
               <View className="flex-1 mr-3">
                 <View className="flex-row items-center flex-wrap mb-1">
-                  <Text className="text-grayscale-100 text-body font-semibold mr-2">
+                  <Text className="text-slate-900 text-body font-bold mr-2">
                     {item.name}
                   </Text>
                   <PriceBadge
@@ -144,10 +143,10 @@ export default function ScanReviewScreen() {
                   />
                 </View>
 
-                <Text className="text-grayscale-400 text-caption">
+                <Text className="text-slate-500 text-caption font-medium">
                   {item.quantity} {item.unit} × {formatCurrencyBRL(item.unitPrice)}
                   {item.previousPrice && (
-                    <Text className="text-grayscale-500">
+                    <Text className="text-slate-400">
                       {' '}
                       (era {formatCurrencyBRL(item.previousPrice)})
                     </Text>
@@ -156,15 +155,15 @@ export default function ScanReviewScreen() {
               </View>
 
               <View className="items-end">
-                <Text className="text-grayscale-100 text-headline font-bold">
+                <Text className="text-slate-900 text-headline font-bold">
                   {formatCurrencyBRL(item.totalPrice)}
                 </Text>
                 <TouchableOpacity
                   onPress={() => handleRemoveItem(item.id)}
-                  hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
+                  hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
                   className="mt-1"
                 >
-                  <Trash2 size={15} color="#64748B" />
+                  <Trash2 size={16} color="#94A3B8" />
                 </TouchableOpacity>
               </View>
             </View>
@@ -173,14 +172,14 @@ export default function ScanReviewScreen() {
       </ScrollView>
 
       {/* Barra Fixa Inferior de Confirmação */}
-      <View className="absolute bottom-0 left-0 right-0 bg-grayscale-900 border-t border-grayscale-700 px-5 py-3.5">
+      <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-5 py-3.5 shadow-lg">
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={handleConfirmAndSave}
-          className="bg-primary py-4 rounded-xl items-center justify-center flex-row shadow-lg"
+          className="bg-brand-600 py-4 rounded-xl items-center justify-center flex-row shadow-sm"
         >
-          <CheckCircle2 size={20} color="#080A0F" />
-          <Text className="text-grayscale-900 text-headline font-bold ml-2">
+          <CheckCircle2 size={20} color="#FFFFFF" />
+          <Text className="text-white text-headline font-bold ml-2">
             Salvar Compra e Atualizar Preços
           </Text>
         </TouchableOpacity>
@@ -188,4 +187,3 @@ export default function ScanReviewScreen() {
     </SafeAreaView>
   );
 }
-

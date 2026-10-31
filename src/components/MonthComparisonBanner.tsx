@@ -22,33 +22,33 @@ export function MonthComparisonBanner({
   const hasComparison = previousTotal > 0;
 
   return (
-    <View className="bg-grayscale-700 border border-grayscale-600 rounded-2xl p-4 shadow-lg mb-4">
+    <View className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm mb-4">
       <View className="flex-row items-center justify-between mb-3">
         <View className="flex-row items-center">
-          <View className="w-8 h-8 rounded-full bg-primary/20 items-center justify-center mr-2">
-            <DollarSign size={18} color="#10B981" />
+          <View className="w-8 h-8 rounded-full bg-emerald-50 items-center justify-center mr-2 border border-emerald-100">
+            <DollarSign size={18} color="#059669" />
           </View>
-          <Text className="text-grayscale-100 font-semibold text-headline">
+          <Text className="text-slate-900 font-bold text-headline">
             Comparativo Mensal
           </Text>
         </View>
 
         {hasComparison && (
           <View
-            className={`flex-row items-center px-2.5 py-1 rounded-pill ${
+            className={`flex-row items-center px-2.5 py-1 rounded-full border ${
               isCheaper
-                ? 'bg-savings-green/20 border border-savings-green/40'
-                : 'bg-inflation-red/20 border border-inflation-red/40'
+                ? 'bg-emerald-50 border-emerald-200'
+                : 'bg-rose-50 border-rose-200'
             }`}
           >
             {isCheaper ? (
-              <TrendingDown size={14} color="#10B981" />
+              <TrendingDown size={14} color="#059669" />
             ) : (
-              <TrendingUp size={14} color="#EF4444" />
+              <TrendingUp size={14} color="#DC2626" />
             )}
             <Text
               className={`text-caption font-bold ml-1 ${
-                isCheaper ? 'text-savings-green' : 'text-inflation-red'
+                isCheaper ? 'text-emerald-700' : 'text-rose-700'
               }`}
             >
               {Math.abs(Math.round(percentChange * 10) / 10)}%{' '}
@@ -58,36 +58,36 @@ export function MonthComparisonBanner({
         )}
       </View>
 
-      <View className="flex-row items-center justify-between pt-2 border-t border-grayscale-600/50">
+      <View className="flex-row items-center justify-between pt-3 border-t border-slate-100">
         <View>
-          <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+          <Text className="text-slate-500 text-caption font-semibold uppercase tracking-wider">
             {currentMonthName}
           </Text>
-          <Text className="text-grayscale-100 text-title-3 font-bold mt-0.5">
+          <Text className="text-slate-900 text-title-3 font-bold mt-0.5">
             {formatCurrencyBRL(currentTotal)}
           </Text>
         </View>
 
-        <View className="h-9 w-px bg-grayscale-600 mx-2" />
+        <View className="h-8 w-px bg-slate-200 mx-2" />
 
         <View>
-          <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+          <Text className="text-slate-500 text-caption font-semibold uppercase tracking-wider">
             {previousMonthName}
           </Text>
-          <Text className="text-grayscale-300 text-title-3 font-semibold mt-0.5">
+          <Text className="text-slate-600 text-title-3 font-semibold mt-0.5">
             {formatCurrencyBRL(previousTotal)}
           </Text>
         </View>
 
-        <View className="h-9 w-px bg-grayscale-600 mx-2" />
+        <View className="h-8 w-px bg-slate-200 mx-2" />
 
         <View className="items-end">
-          <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+          <Text className="text-slate-500 text-caption font-semibold uppercase tracking-wider">
             Diferença
           </Text>
           <Text
             className={`text-title-3 font-bold mt-0.5 ${
-              isCheaper ? 'text-savings-green' : 'text-inflation-red'
+              isCheaper ? 'text-emerald-600' : 'text-rose-600'
             }`}
           >
             {diff > 0 ? '+' : ''}
@@ -98,4 +98,3 @@ export function MonthComparisonBanner({
     </View>
   );
 }
-

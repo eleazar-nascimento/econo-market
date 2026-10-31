@@ -3,6 +3,7 @@ import { View, Text, TouchableOpacity } from 'react-native';
 import { Check, Trash2 } from 'lucide-react-native';
 import { PriceBadge } from './PriceBadge';
 import { formatCurrencyBRL } from '../services/pricingService';
+import { triggerSelectionHaptic } from '../utils/haptics';
 
 export interface ShoppingItemUI {
   id: string;
@@ -30,28 +31,33 @@ export function ShoppingListItemCard({
 }: ShoppingListItemCardProps) {
   const itemTotal = item.quantity * item.price;
 
+  const handleToggle = () => {
+    triggerSelectionHaptic();
+    onToggleCheck(item.id);
+  };
+
   return (
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => onPress?.(item.id)}
-      className={`flex-row items-center justify-between p-3.5 mb-2.5 rounded-xl border transition-all ${
+      className={`flex-row items-center justify-between p-3.5 mb-2.5 rounded-2xl border transition-all ${
         item.isChecked
-          ? 'bg-grayscale-800/80 border-grayscale-700 opacity-60'
-          : 'bg-grayscale-700 border-grayscale-600'
+          ? 'bg-slate-50 border-slate-200 opacity-60'
+          : 'bg-white border-slate-200 shadow-sm'
       }`}
     >
       <View className="flex-row items-center flex-1 mr-3">
-        {/* Checkbox com alvo de toque grande (44px) */}
+        {/* Checkbox Ergonômico de 44px para o polegar */}
         <TouchableOpacity
           activeOpacity={0.6}
-          onPress={() => onToggleCheck(item.id)}
-          className={`w-7 h-7 rounded-lg items-center justify-center mr-3 border ${
+          onPress={handleToggle}
+          className={`w-7 h-7 rounded-xl items-center justify-center mr-3 border ${
             item.isChecked
-              ? 'bg-primary border-primary'
-              : 'bg-grayscale-800 border-grayscale-500'
+              ? 'bg-brand-600 border-brand-600'
+              : 'bg-slate-100 border-slate-300'
           }`}
         >
-          {item.isChecked && <Check size={16} color="#080A0F" strokeWidth={3} />}
+          {item.isChecked && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
         </TouchableOpacity>
 
         {/* Detalhes do Produto */}
@@ -59,10 +65,10 @@ export function ShoppingListItemCard({
           <View className="flex-row items-center flex-wrap mb-1">
             <Text
               numberOfLines={1}
-              className={`text-body font-semibold mr-2 ${
+              className={`text-body font-bold mr-2 ${
                 item.isChecked
-                  ? 'text-grayscale-400 line-through'
-                  : 'text-grayscale-100'
+                  ? 'text-slate-400 line-through'
+                  : 'text-slate-900'
               }`}
             >
               {item.name}
@@ -71,23 +77,23 @@ export function ShoppingListItemCard({
           </View>
 
           <View className="flex-row items-center">
-            <Text className="text-grayscale-400 text-caption font-medium">
+            <Text className="text-slate-500 text-caption font-medium">
               {item.quantity} {item.unit} × {formatCurrencyBRL(item.price)}
             </Text>
             {item.previousPrice && (
-              <Text className="text-grayscale-500 text-caption ml-2">
-                (Antigo: {formatCurrencyBRL(item.previousPrice)})
+              <Text className="text-slate-400 text-caption ml-2">
+                (mês ant: {formatCurrencyBRL(item.previousPrice)})
               </Text>
             )}
           </View>
         </View>
       </View>
 
-      {/* Preço Total do Item e Ação */}
+      {/* Preço e Exclusão */}
       <View className="items-end">
         <Text
           className={`text-headline font-bold ${
-            item.isChecked ? 'text-grayscale-400' : 'text-grayscale-100'
+            item.isChecked ? 'text-slate-400' : 'text-slate-900'
           }`}
         >
           {formatCurrencyBRL(itemTotal)}
@@ -96,14 +102,13 @@ export function ShoppingListItemCard({
         {onDelete && (
           <TouchableOpacity
             onPress={() => onDelete(item.id)}
-            hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
+            hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
             className="mt-1"
           >
-            <Trash2 size={15} color="#64748B" />
+            <Trash2 size={15} color="#94A3B8" />
           </TouchableOpacity>
         )}
       </View>
     </TouchableOpacity>
   );
 }
-

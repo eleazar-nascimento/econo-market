@@ -12,12 +12,16 @@ import {
   Camera as CameraIcon,
   Sparkles,
   Zap,
-  HelpCircle,
-  FileText,
+  Image as ImageIcon,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { parseNfceQrCode } from '../../src/services/nfceParser';
-import { parseInvoicePhotoWithAI } from '../../src/services/geminiOcrService';
+import {
+  parseInvoicePhotoWithGemini,
+  takeCupomPhoto,
+  pickCupomFromGallery,
+} from '../../src/services/geminiOcrService';
+import { triggerSuccessHaptic } from '../../src/utils/haptics';
 
 type ScanMode = 'qr' | 'photo';
 
@@ -25,74 +29,110 @@ export default function ScannerScreen() {
   const router = useRouter();
   const [activeMode, setActiveMode] = useState<ScanMode>('qr');
   const [isProcessing, setIsProcessing] = useState(false);
+  const [statusMessage, setStatusMessage] = useState('');
 
-  // Executa o escaneamento do QR Code da NFC-e (Opção A)
+  // Opção A: Escanear QR Code da NFC-e
   const handleScanNfceQr = async (sampleQr?: string) => {
     setIsProcessing(true);
+    setStatusMessage('Consultando SEFAZ estadual e extraindo produtos...');
     try {
       const qrData =
         sampleQr ||
         'https://www.fazenda.sp.gov.br/nfce/qrcode?p=35261012345678000190650010000001231000001234|2|1|1|...';
       const result = await parseNfceQrCode(qrData);
 
+      triggerSuccessHaptic();
       setIsProcessing(false);
-      // Navega para a tela modal de conferência com os dados
       router.push({
         pathname: '/scan-review',
         params: { data: JSON.stringify(result) },
       });
     } catch (err) {
       setIsProcessing(false);
-      Alert.alert('Erro', 'Não foi possível ler os dados da NFC-e');
+      Alert.alert('Erro', 'Não foi possível ler os dados da NFC-e.');
     }
   };
 
-  // Executa o processamento por foto com IA Multimodal (Opção B)
-  const handlePhotoOcrWithAI = async () => {
-    setIsProcessing(true);
+  // Opção B: Fotografar cupom com a câmera e enviar ao Gemini Flash Vision
+  const handleCapturePhotoWithCamera = async () => {
     try {
-      // Simula a captura de foto do cupom e envio para a IA
-      const result = await parseInvoicePhotoWithAI('file://sample-cupom.jpg');
+      const photoBase64 = await takeCupomPhoto();
+      if (!photoBase64) return;
 
+      setIsProcessing(true);
+      setStatusMessage('Enviando para o Gemini Flash Vision extrair os itens...');
+
+      const result = await parseInvoicePhotoWithGemini(photoBase64);
+      triggerSuccessHaptic();
       setIsProcessing(false);
+
       router.push({
         pathname: '/scan-review',
         params: { data: JSON.stringify(result) },
       });
-    } catch (err) {
+    } catch (err: any) {
       setIsProcessing(false);
-      Alert.alert('Erro', 'Não foi possível interpretar o cupom com IA');
+      Alert.alert(
+        'Erro no Processamento',
+        err.message || 'Falha ao analisar a foto do cupom com o Gemini.'
+      );
+    }
+  };
+
+  // Opção B2: Escolher da galeria
+  const handlePickFromGallery = async () => {
+    try {
+      const photoBase64 = await pickCupomFromGallery();
+      if (!photoBase64) return;
+
+      setIsProcessing(true);
+      setStatusMessage('O Gemini está identificando itens, marcas e valores...');
+
+      const result = await parseInvoicePhotoWithGemini(photoBase64);
+      triggerSuccessHaptic();
+      setIsProcessing(false);
+
+      router.push({
+        pathname: '/scan-review',
+        params: { data: JSON.stringify(result) },
+      });
+    } catch (err: any) {
+      setIsProcessing(false);
+      Alert.alert(
+        'Erro no Processamento',
+        err.message || 'Falha ao analisar a imagem do cupom.'
+      );
     }
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-grayscale-800" edges={['top', 'left', 'right']}>
+    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
       {/* Cabeçalho */}
-      <View className="px-5 pt-3 pb-3 border-b border-grayscale-700">
-        <Text className="text-grayscale-400 text-caption font-medium uppercase tracking-wider">
+      <View className="px-5 pt-3 pb-3.5 border-b border-slate-200 bg-white">
+        <Text className="text-emerald-700 text-caption font-bold uppercase tracking-wider">
           Digitalização Inteligente
         </Text>
-        <Text className="text-grayscale-100 text-title-2 font-bold">
+        <Text className="text-slate-900 text-title-2 font-bold">
           Escanear Nota Fiscal
         </Text>
       </View>
 
       <View className="flex-1 px-5 pt-4 justify-between pb-8">
         {/* Seletor de Modo: Opção A vs Opção B */}
-        <View className="flex-row bg-grayscale-700 p-1 rounded-2xl border border-grayscale-600 mb-5">
+        <View className="flex-row bg-slate-200/80 p-1.5 rounded-2xl border border-slate-300/60 mb-4">
           <TouchableOpacity
             onPress={() => setActiveMode('qr')}
             className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${
-              activeMode === 'qr' ? 'bg-primary' : 'bg-transparent'
+              activeMode === 'qr' ? 'bg-white shadow-xs' : 'bg-transparent'
             }`}
           >
             <QrCode
               size={18}
-              color={activeMode === 'qr' ? '#080A0F' : '#94A3B8'}
+              color={activeMode === 'qr' ? '#059669' : '#64748B'}
             />
             <Text
               className={`text-callout font-bold ml-2 ${
-                activeMode === 'qr' ? 'text-grayscale-900' : 'text-grayscale-400'
+                activeMode === 'qr' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
               QR Code NFC-e
@@ -102,115 +142,123 @@ export default function ScannerScreen() {
           <TouchableOpacity
             onPress={() => setActiveMode('photo')}
             className={`flex-1 flex-row items-center justify-center py-2.5 rounded-xl ${
-              activeMode === 'photo' ? 'bg-primary' : 'bg-transparent'
+              activeMode === 'photo' ? 'bg-white shadow-xs' : 'bg-transparent'
             }`}
           >
             <Sparkles
               size={18}
-              color={activeMode === 'photo' ? '#080A0F' : '#94A3B8'}
+              color={activeMode === 'photo' ? '#7C3AED' : '#64748B'}
             />
             <Text
               className={`text-callout font-bold ml-2 ${
-                activeMode === 'photo' ? 'text-grayscale-900' : 'text-grayscale-400'
+                activeMode === 'photo' ? 'text-slate-900' : 'text-slate-500'
               }`}
             >
-              Foto com IA (OCR)
+              Foto com IA
             </Text>
           </TouchableOpacity>
         </View>
 
         {/* Visor da Câmera / Área de Mira */}
         <View className="flex-1 items-center justify-center">
-          <View className="w-72 h-72 border-2 border-primary rounded-3xl items-center justify-center bg-grayscale-700/40 relative overflow-hidden">
-            {/* Linha de Scanner Animada */}
-            <View className="absolute top-0 left-0 right-0 h-1 bg-primary/70 shadow-lg" />
-
+          <View className="w-72 h-72 border-2 border-brand-600 rounded-3xl items-center justify-center bg-white shadow-sm relative overflow-hidden">
             {isProcessing ? (
-              <View className="items-center">
-                <ActivityIndicator size="large" color="#10B981" />
-                <Text className="text-grayscale-200 text-callout font-semibold mt-3">
-                  {activeMode === 'qr'
-                    ? 'Consultando SEFAZ e extraindo itens...'
-                    : 'A IA está lendo os produtos e preços...'}
+              <View className="items-center px-6">
+                <ActivityIndicator size="large" color="#059669" />
+                <Text className="text-slate-800 text-callout font-bold mt-4 text-center">
+                  {statusMessage || 'Processando dados da compra...'}
                 </Text>
               </View>
             ) : activeMode === 'qr' ? (
-              <View className="items-center px-4">
-                <QrCode size={72} color="#10B981" />
-                <Text className="text-grayscale-200 text-callout font-semibold mt-3 text-center">
-                  Aponte para o QR Code do cupom fiscal
+              <View className="items-center px-6">
+                <QrCode size={76} color="#059669" />
+                <Text className="text-slate-900 text-callout font-bold mt-4 text-center">
+                  Aponte para o QR Code da nota fiscal
                 </Text>
-                <Text className="text-grayscale-400 text-caption mt-1 text-center">
-                  Geralmente impresso na parte inferior da nota
+                <Text className="text-slate-500 text-caption mt-1.5 text-center">
+                  Geralmente impresso na parte inferior do cupom do supermercado
                 </Text>
               </View>
             ) : (
-              <View className="items-center px-4">
-                <CameraIcon size={64} color="#A78BFA" />
-                <Text className="text-grayscale-200 text-callout font-semibold mt-3 text-center">
-                  Enquadre o cupom por inteiro
+              <View className="items-center px-6">
+                <CameraIcon size={68} color="#7C3AED" />
+                <Text className="text-slate-900 text-callout font-bold mt-4 text-center">
+                  Fotografe o cupom por inteiro
                 </Text>
-                <Text className="text-grayscale-400 text-caption mt-1 text-center">
-                  A IA multimodal identifica produtos, marcas e centavos
+                <Text className="text-slate-500 text-caption mt-1.5 text-center">
+                  A IA multimodal do Gemini identifica itens, quantidades e preços
                 </Text>
               </View>
             )}
           </View>
 
-          {/* Dica do Método Ativo */}
-          <View className="flex-row items-center bg-grayscale-700/80 border border-grayscale-600 px-4 py-2.5 rounded-xl mt-6">
+          {/* Dica do Método */}
+          <View className="flex-row items-center bg-white border border-slate-200 px-4 py-2.5 rounded-2xl mt-5 shadow-2xs max-w-sm">
             {activeMode === 'qr' ? (
               <>
-                <Zap size={16} color="#10B981" />
-                <Text className="text-grayscale-300 text-caption ml-2">
-                  <Text className="text-primary font-bold">Opção A (Recomendada):</Text> 100% exata, direto da SEFAZ estadual.
+                <Zap size={16} color="#059669" />
+                <Text className="text-slate-600 text-caption ml-2 flex-1">
+                  <Text className="text-emerald-700 font-bold">Opção A (Principal):</Text> Leitura 100% exata direto da SEFAZ estadual.
                 </Text>
               </>
             ) : (
               <>
-                <Sparkles size={16} color="#A78BFA" />
-                <Text className="text-grayscale-300 text-caption ml-2">
-                  <Text className="text-purple-300 font-bold">Opção B (Fallback):</Text> Para notas rasuradas ou sem QR Code.
+                <Sparkles size={16} color="#7C3AED" />
+                <Text className="text-slate-600 text-caption ml-2 flex-1">
+                  <Text className="text-purple-700 font-bold">Opção B (Gemini):</Text> Para notas rasuradas, recibos de feira ou sem QR Code.
                 </Text>
               </>
             )}
           </View>
         </View>
 
-        {/* Botões de Ação */}
+        {/* Botões de Ação para cada Modo */}
         <View className="gap-3">
           {activeMode === 'qr' ? (
             <TouchableOpacity
               activeOpacity={0.8}
               disabled={isProcessing}
               onPress={() => handleScanNfceQr()}
-              className="bg-primary py-4 rounded-xl items-center justify-center flex-row shadow-lg"
+              className="bg-brand-600 py-4 rounded-2xl items-center justify-center flex-row shadow-sm"
             >
-              <QrCode size={20} color="#080A0F" />
-              <Text className="text-grayscale-900 text-headline font-bold ml-2">
-                Simular Leitura de NFC-e Real
+              <QrCode size={20} color="#FFFFFF" />
+              <Text className="text-white text-headline font-bold ml-2">
+                Simular Leitura de NFC-e
               </Text>
             </TouchableOpacity>
           ) : (
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isProcessing}
-              onPress={() => handlePhotoOcrWithAI()}
-              className="bg-primary py-4 rounded-xl items-center justify-center flex-row shadow-lg"
-            >
-              <CameraIcon size={20} color="#080A0F" />
-              <Text className="text-grayscale-900 text-headline font-bold ml-2">
-                Fotografar Cupom com IA
-              </Text>
-            </TouchableOpacity>
+            <View className="gap-2.5">
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isProcessing}
+                onPress={handleCapturePhotoWithCamera}
+                className="bg-brand-600 py-3.5 rounded-2xl items-center justify-center flex-row shadow-sm"
+              >
+                <CameraIcon size={20} color="#FFFFFF" />
+                <Text className="text-white text-headline font-bold ml-2">
+                  Tirar Foto do Cupom
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isProcessing}
+                onPress={handlePickFromGallery}
+                className="bg-white border border-slate-200 py-3 rounded-2xl items-center justify-center flex-row shadow-2xs"
+              >
+                <ImageIcon size={18} color="#475569" />
+                <Text className="text-slate-700 text-callout font-bold ml-2">
+                  Escolher Foto da Galeria
+                </Text>
+              </TouchableOpacity>
+            </View>
           )}
 
-          <Text className="text-grayscale-500 text-caption text-center">
-            Ambos os métodos abrem a tela de conferência para sua aprovação antes de salvar.
+          <Text className="text-slate-400 text-caption text-center">
+            Você poderá conferir e ajustar todos os itens antes de salvar.
           </Text>
         </View>
       </View>
     </SafeAreaView>
   );
 }
-

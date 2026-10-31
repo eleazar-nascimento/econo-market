@@ -8,17 +8,22 @@ export default function TabLayout() {
       screenOptions={{
         headerShown: false,
         tabBarStyle: {
-          backgroundColor: '#0F121A',
-          borderTopColor: '#242B38',
+          backgroundColor: '#FFFFFF',
+          borderTopColor: '#E2E8F0',
           borderTopWidth: 1,
           height: 64,
           paddingBottom: 8,
           paddingTop: 8,
+          elevation: 4,
+          shadowColor: '#0F172A',
+          shadowOffset: { width: 0, height: -2 },
+          shadowOpacity: 0.05,
+          shadowRadius: 4,
         },
-        tabBarActiveTintColor: '#10B981',
+        tabBarActiveTintColor: '#059669',
         tabBarInactiveTintColor: '#64748B',
         tabBarLabelStyle: {
-          fontFamily: 'SpaceGrotesk_500Medium',
+          fontFamily: 'SpaceGrotesk_600SemiBold',
           fontSize: 11,
         },
       }}
@@ -62,4 +67,3 @@ export default function TabLayout() {
     </Tabs>
   );
 }
-
