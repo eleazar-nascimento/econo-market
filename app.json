@@ -1,0 +1,57 @@
+{
+  "expo": {
+    "name": "EconoMarket - Lista & Comparador de Preços",
+    "slug": "econo-market",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "scheme": "economarket",
+    "userInterfaceStyle": "dark",
+    "newArchEnabled": true,
+    "icon": "./assets/icon.png",
+    "splash": {
+      "image": "./assets/icon.png",
+      "resizeMode": "contain",
+      "backgroundColor": "#0F121A"
+    },
+    "ios": {
+      "supportsTablet": true,
+      "bundleIdentifier": "com.economarket.app"
+    },
+    "android": {
+      "package": "com.economarket.app",
+      "adaptiveIcon": {
+        "backgroundColor": "#0F121A",
+        "foregroundImage": "./assets/icon.png"
+      },
+      "permissions": [
+        "CAMERA",
+        "READ_EXTERNAL_STORAGE",
+        "WRITE_EXTERNAL_STORAGE"
+      ]
+    },
+    "web": {
+      "bundler": "metro",
+      "output": "single"
+    },
+    "plugins": [
+      "expo-router",
+      "expo-font",
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "O EconoMarket precisa da câmera para escanear a nota fiscal e QR Code da NFC-e."
+        }
+      ],
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "O EconoMarket acessa fotos para processar cupons fiscais salvos."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true
+    }
+  }
+}
+
