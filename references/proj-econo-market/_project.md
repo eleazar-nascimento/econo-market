@@ -34,7 +34,8 @@ last_updated: "2026-10-31T00:52:00Z"
 | **Regras de Negócio** | [[regras-de-negocio-comparativo-precos]] | Algoritmo de comparação mês a mês, detecção de inflação por item e listas recorrentes |
 | **Escaneamento de Notas** | [[scanner-nfce-e-ocr-ia]] | Fluxo duplo: QR Code NFC-e (SEFAZ) + OCR por Foto (Gemini Vision) + Tela de conferência |
 | **Arquitetura & Dados** | [[arquitetura-offline-first-watermelondb]] | Modelagem de dados WatermelonDB, reatividade RxJS e preparação para sync nuvem |
-| **Design System & UI** | [[design-system-and-ui]] | Herança visual do NomadLog: Dark/Light, Emerald/Mint (economia), Space Grotesk e ergonomia |
+| **Design System & UI** | [[design-system-and-ui]] | Identidade autoral Fresh Market & Smart Saver (Slate 50, Emerald, alvos 44px) |
+| **Landing Page Web** | `econo-market-lp` | React 19 + Vite 6 + Tailwind CSS com simulador interativo ao vivo |
 
 ---
 
