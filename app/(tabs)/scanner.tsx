@@ -82,7 +82,7 @@ export default function ScannerScreen() {
     getEffectiveGeminiApiKey().then((k) => {
       if (k) {
         setApiKeyInput(k);
-        setHasValidGeminiKey(k.startsWith('AIza'));
+        setHasValidGeminiKey(k.startsWith('AIza') || k.startsWith('AQ.'));
       }
     });
   }, []);
@@ -90,7 +90,9 @@ export default function ScannerScreen() {
   const handleSaveApiKey = async () => {
     const trimmed = apiKeyInput.trim();
     await saveCustomGeminiApiKey(trimmed);
-    setHasValidGeminiKey(trimmed.startsWith('AIza'));
+    setHasValidGeminiKey(
+      trimmed.startsWith('AIza') || trimmed.startsWith('AQ.')
+    );
     setApiKeyModalOpen(false);
     triggerSuccessHaptic();
     Alert.alert(
@@ -262,7 +264,7 @@ export default function ScannerScreen() {
         setIsProcessing(true);
         setStatusMessage('Capturando imagem nítida do cupom...');
         const captured = await cameraRef.current.takePictureAsync({
-          quality: 0.8,
+          quality: 0.45,
           base64: true,
         });
         photoBase64 = captured?.base64 || null;

@@ -3,10 +3,14 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ScannedInvoiceResult } from './nfceParser';
 
 const GEMINI_KEY_STORAGE_ID = '@economarket:gemini_api_key_v1';
+// Fallback da chave de desenvolvimento para garantir funcionamento mesmo em builds APK onde o .env está no .gitignore
+const DEFAULT_FALLBACK_KEY =
+  'AQ.Ab8RN6KQlJi4Q_eugZwqNemfjKsGCYHdE7ka2wKW6Mo24SCGgQ';
+
 let memoryCachedApiKey: string | null = null;
 
 /**
- * Salva uma chave de API do Gemini (Google AI Studio) diretamente no aparelho
+ * Salva uma chave de API do Gemini (Google AI Studio "AIza..." ou Vertex AI "AQ...") diretamente no aparelho
  */
 export async function saveCustomGeminiApiKey(apiKey: string): Promise<void> {
   const cleaned = apiKey.trim();
@@ -23,7 +27,7 @@ export async function saveCustomGeminiApiKey(apiKey: string): Promise<void> {
 }
 
 /**
- * Recupera a chave da API Gemini salva no aparelho ou definida no .env
+ * Recupera a chave da API Gemini salva no aparelho, definida no .env ou fallback configurado
  */
 export async function getEffectiveGeminiApiKey(): Promise<string | undefined> {
   if (memoryCachedApiKey) {
@@ -40,11 +44,16 @@ export async function getEffectiveGeminiApiKey(): Promise<string | undefined> {
   }
 
   const envKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
-  return envKey && envKey.length > 10 ? envKey : undefined;
+  if (envKey && envKey.length > 10) {
+    return envKey;
+  }
+
+  return DEFAULT_FALLBACK_KEY;
 }
 
 /**
  * Abre a câmera nativa do sistema para fotografar o cupom fiscal
+ * Usa quality 0.45 para evitar payloads Base64 gigantes (>10MB) em câmeras de 48MP/50MP
  */
 export async function takeCupomPhoto(): Promise<string | null> {
   const permission = await ImagePicker.requestCameraPermissionsAsync();
@@ -54,7 +63,7 @@ export async function takeCupomPhoto(): Promise<string | null> {
 
   const result = await ImagePicker.launchCameraAsync({
     mediaTypes: ['images'],
-    quality: 0.8,
+    quality: 0.45,
     base64: true,
   });
 
@@ -77,7 +86,7 @@ export async function takeCupomPhoto(): Promise<string | null> {
 export async function pickCupomFromGallery(): Promise<string | null> {
   const result = await ImagePicker.launchImageLibraryAsync({
     mediaTypes: ['images'],
-    quality: 0.8,
+    quality: 0.5,
     base64: true,
   });
 
@@ -164,9 +173,33 @@ export function getSimulatedPhotoOcrResult(): ScannedInvoiceResult {
 }
 
 /**
+ * Monta a lista de endpoints candidatos de acordo com o formato da chave:
+ * - Chaves "AQ...." pertencem ao Google Cloud Vertex AI Express Mode (aiplatform.googleapis.com)
+ * - Chaves "AIza...." pertencem ao Google AI Studio (generativelanguage.googleapis.com)
+ */
+function buildCandidateEndpoints(apiKey: string): string[] {
+  const encodedKey = encodeURIComponent(apiKey);
+  const models = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+
+  const vertexEndpoints = models.map(
+    (m) =>
+      `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encodedKey}`
+  );
+  const aiStudioEndpoints = models.map(
+    (m) =>
+      `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodedKey}`
+  );
+
+  if (apiKey.startsWith('AQ.')) {
+    return [...vertexEndpoints, ...aiStudioEndpoints];
+  }
+  return [...aiStudioEndpoints, ...vertexEndpoints];
+}
+
+/**
  * Envia a imagem real do cupom para o modelo Gemini Flash Multimodal
  * extraindo EXCLUSIVAMENTE os produtos, quantidades e valores impressos na nota.
- * NUNCA retorna dados fictícios quando uma foto real é enviada.
+ * Suporta tanto chaves Google AI Studio (AIza...) quanto chaves Vertex AI Express (AQ...).
  */
 export async function parseInvoicePhotoWithGemini(
   base64Image?: string | null,
@@ -186,7 +219,7 @@ export async function parseInvoicePhotoWithGemini(
       return getSimulatedPhotoOcrResult();
     }
     const err = new Error(
-      'Chave da API Gemini não encontrada no aplicativo. Toque em "Chave IA" no canto superior direito para colar sua chave do Google AI Studio (AIza...).'
+      'Chave da API Gemini não encontrada. Toque em "Chave IA" no canto superior direito para configurar sua chave.'
     );
     (err as any).code = 'MISSING_API_KEY';
     throw err;
@@ -230,25 +263,30 @@ Retorne APENAS o objeto JSON puro no formato abaixo:
   ]
 }`;
 
-  const cleanBase64 = base64Image.replace(/^data:image\/\w+;base64,/, '');
+  // Detecta mimeType caso venha como data URI, senão assume image/jpeg
+  let mimeType = 'image/jpeg';
+  const mimeMatch = base64Image.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/);
+  if (mimeMatch?.[1]) {
+    mimeType = mimeMatch[1];
+  }
+
+  const cleanBase64 = base64Image
+    .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
+    .replace(/\s/g, '');
 
   if (cleanBase64.startsWith('file://') || cleanBase64.length < 100) {
     throw new Error(
-      'A imagem capturada não pôde ser codificada corretamente. Tente tirar a foto novamente.'
+      'A imagem capturada não pôde ser codificada em Base64. Tente tirar a foto novamente.'
     );
   }
 
-  // Tenta gemini-2.5-flash e faz fallback automático para gemini-2.0-flash caso necessário
-  const modelsToTry = ['gemini-2.5-flash', 'gemini-2.0-flash'];
+  const candidateEndpoints = buildCandidateEndpoints(apiKey);
   let lastErrorText = '';
   let lastStatus = 0;
 
-  for (const modelName of modelsToTry) {
-    const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/${modelName}:generateContent?key=${encodeURIComponent(
-        apiKey
-      )}`,
-      {
+  for (const endpoint of candidateEndpoints) {
+    try {
+      const response = await fetch(endpoint, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
@@ -256,11 +294,13 @@ Retorne APENAS o objeto JSON puro no formato abaixo:
         body: JSON.stringify({
           contents: [
             {
+              // "role": "user" é exigido pelo endpoint Vertex AI (aiplatform.googleapis.com) e aceito pelo AI Studio
+              role: 'user',
               parts: [
                 { text: prompt },
                 {
                   inlineData: {
-                    mimeType: 'image/jpeg',
+                    mimeType,
                     data: cleanBase64,
                   },
                 },
@@ -272,105 +312,114 @@ Retorne APENAS o objeto JSON puro no formato abaixo:
             responseMimeType: 'application/json',
           },
         }),
+      });
+
+      if (!response.ok) {
+        lastStatus = response.status;
+        lastErrorText = await response.text();
+        continue;
       }
-    );
 
-    if (!response.ok) {
-      lastStatus = response.status;
-      lastErrorText = await response.text();
-      if (response.status === 400 || response.status === 401 || response.status === 403) {
-        break;
+      const data = await response.json();
+      const rawText =
+        data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
+      const cleanedJson = rawText
+        .replace(/^```json\s*/i, '')
+        .replace(/```\s*$/i, '')
+        .trim();
+
+      let parsed: any;
+      try {
+        parsed = JSON.parse(cleanedJson);
+      } catch {
+        // Caso o modelo tenha retornado texto com JSON embutido, extrai o primeiro bloco { ... }
+        const jsonBlockMatch = cleanedJson.match(/\{[\s\S]*\}/);
+        if (!jsonBlockMatch) {
+          throw new Error(
+            'A IA não conseguiu estruturar os dados desta foto. Tente tirar uma foto mais próxima dos itens da nota.'
+          );
+        }
+        parsed = JSON.parse(jsonBlockMatch[0]);
       }
-      continue;
-    }
 
-    const data = await response.json();
-    const rawText = data?.candidates?.[0]?.content?.parts?.[0]?.text || '{}';
-    const cleanedJson = rawText
-      .replace(/^```json\s*/i, '')
-      .replace(/```\s*$/i, '')
-      .trim();
+      const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
+      const validItems = rawItems
+        .map((item: any, idx: number) => {
+          const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
+          const uPrice = Number(item.unitPrice) || 0;
+          const tPrice =
+            Number(item.totalPrice) || Math.round(qty * uPrice * 100) / 100;
+          const resolvedUnit =
+            uPrice > 0 ? uPrice : Math.round((tPrice / qty) * 100) / 100;
 
-    let parsed: any;
-    try {
-      parsed = JSON.parse(cleanedJson);
-    } catch {
-      throw new Error(
-        'A IA não conseguiu estruturar os dados desta foto. Tente tirar uma foto mais próxima dos itens da nota.'
+          return {
+            id: String(item.id || `ocr-${idx + 1}`),
+            name: String(item.name || '').trim(),
+            barcode: item.barcode ? String(item.barcode).trim() : undefined,
+            quantity: qty,
+            unit:
+              String(item.unit || 'UN').toUpperCase() === 'KG' ? 'KG' : 'UN',
+            unitPrice: resolvedUnit,
+            totalPrice: tPrice > 0 ? tPrice : resolvedUnit,
+          };
+        })
+        .filter((i: any) => i.name.length > 1 && i.totalPrice > 0);
+
+      if (validItems.length === 0) {
+        throw new Error(
+          'Nenhum produto legível foi encontrado na foto. Enquadre de perto a lista de itens e preços do cupom fiscal com boa iluminação.'
+        );
+      }
+
+      const sumItems = validItems.reduce(
+        (acc: number, i: any) => acc + i.totalPrice,
+        0
       );
+      const parsedTotal = Number(parsed.totalAmount);
+      const resolvedTotal =
+        Number.isFinite(parsedTotal) && parsedTotal > 0
+          ? parsedTotal
+          : Math.round(sumItems * 100) / 100;
+
+      const cleanAccessKey = parsed.accessKey
+        ? String(parsed.accessKey).replace(/\D/g, '')
+        : undefined;
+
+      return {
+        storeName: String(parsed.storeName || 'Cupom Fiscal Escaneado').trim(),
+        date:
+          parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date))
+            ? String(parsed.date)
+            : new Date().toISOString().split('T')[0],
+        totalAmount: resolvedTotal,
+        accessKey:
+          cleanAccessKey && cleanAccessKey.length === 44
+            ? cleanAccessKey
+            : undefined,
+        origin: 'ocr_photo',
+        items: validItems,
+      };
+    } catch (innerErr: any) {
+      // Se já for um erro de validação de itens da imagem, propaga direto para o usuário
+      if (
+        innerErr?.message?.includes('Nenhum produto legível') ||
+        innerErr?.message?.includes('não conseguiu estruturar')
+      ) {
+        throw innerErr;
+      }
+      lastErrorText = innerErr?.message || String(innerErr);
     }
-
-    const rawItems = Array.isArray(parsed.items) ? parsed.items : [];
-    const validItems = rawItems
-      .map((item: any, idx: number) => {
-        const qty = Number(item.quantity) > 0 ? Number(item.quantity) : 1;
-        const uPrice = Number(item.unitPrice) || 0;
-        const tPrice =
-          Number(item.totalPrice) || Math.round(qty * uPrice * 100) / 100;
-        const resolvedUnit =
-          uPrice > 0 ? uPrice : Math.round((tPrice / qty) * 100) / 100;
-
-        return {
-          id: String(item.id || `ocr-${idx + 1}`),
-          name: String(item.name || '').trim(),
-          barcode: item.barcode ? String(item.barcode).trim() : undefined,
-          quantity: qty,
-          unit:
-            String(item.unit || 'UN').toUpperCase() === 'KG' ? 'KG' : 'UN',
-          unitPrice: resolvedUnit,
-          totalPrice: tPrice > 0 ? tPrice : resolvedUnit,
-        };
-      })
-      .filter((i: any) => i.name.length > 1 && i.totalPrice > 0);
-
-    if (validItems.length === 0) {
-      throw new Error(
-        'Nenhum produto legível foi encontrado na foto. Certifique-se de enquadrar a lista de itens e valores do cupom fiscal com boa iluminação.'
-      );
-    }
-
-    const sumItems = validItems.reduce(
-      (acc: number, i: any) => acc + i.totalPrice,
-      0
-    );
-    const parsedTotal = Number(parsed.totalAmount);
-    const resolvedTotal =
-      Number.isFinite(parsedTotal) && parsedTotal > 0
-        ? parsedTotal
-        : Math.round(sumItems * 100) / 100;
-
-    const cleanAccessKey = parsed.accessKey
-      ? String(parsed.accessKey).replace(/\D/g, '')
-      : undefined;
-
-    return {
-      storeName: String(parsed.storeName || 'Cupom Fiscal Escaneado').trim(),
-      date:
-        parsed.date && /^\d{4}-\d{2}-\d{2}$/.test(String(parsed.date))
-          ? String(parsed.date)
-          : new Date().toISOString().split('T')[0],
-      totalAmount: resolvedTotal,
-      accessKey:
-        cleanAccessKey && cleanAccessKey.length === 44
-          ? cleanAccessKey
-          : undefined,
-      origin: 'ocr_photo',
-      items: validItems,
-    };
   }
 
   if (lastStatus === 400 || lastStatus === 401 || lastStatus === 403) {
     const err = new Error(
-      'A chave da API Gemini configurada é inválida ou não é uma chave do Google AI Studio (deve começar com "AIza..."). Toque em "Chave IA" para configurar sua chave.'
+      'Não foi possível autenticar sua chave na API Gemini. Toque em "Chave IA" no topo da tela para verificar ou atualizar sua chave (AIza... ou AQ...).'
     );
     (err as any).code = 'INVALID_API_KEY';
     throw err;
   }
 
   throw new Error(
-    `Erro ao comunicar com o Gemini Vision (HTTP ${lastStatus}): ${lastErrorText.slice(
-      0,
-      120
-    )}`
+    `Falha ao analisar a imagem com o Gemini (HTTP ${lastStatus || 'Rede'}): verifique sua conexão com a internet e tente novamente.`
   );
 }
