@@ -9,11 +9,33 @@ interface PriceBadgeProps {
 }
 
 export function PriceBadge({ currentPrice, previousPrice, size = 'sm' }: PriceBadgeProps) {
+  const iconSize = size === 'sm' ? 11 : 13;
+
   if (!previousPrice || previousPrice <= 0) {
     return (
-      <View className="flex-row items-center bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full">
-        <Sparkles size={size === 'sm' ? 10 : 12} color="#7C3AED" />
-        <Text className="text-purple-700 text-caption font-semibold ml-1">Novo</Text>
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: '#F5F3FF',
+          borderColor: '#DDD6FE',
+          borderWidth: 1,
+          paddingHorizontal: 8,
+          paddingVertical: 2,
+          borderRadius: 999,
+        }}
+      >
+        <Sparkles size={iconSize} color="#7C3AED" />
+        <Text
+          style={{
+            color: '#6D28D9',
+            fontSize: 11,
+            fontFamily: 'SpaceGrotesk_600SemiBold',
+            marginLeft: 4,
+          }}
+        >
+          Novo
+        </Text>
       </View>
     );
   }
@@ -22,24 +44,60 @@ export function PriceBadge({ currentPrice, previousPrice, size = 'sm' }: PriceBa
   const percent = (diff / previousPrice) * 100;
   const rounded = Math.round(percent * 10) / 10;
 
-  // Mais barato (Economia no Supermercado)
+  // Mais barato (Economia)
   if (rounded <= -2.5) {
     return (
-      <View className="flex-row items-center bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full">
-        <TrendingDown size={size === 'sm' ? 12 : 14} color="#059669" />
-        <Text className="text-emerald-700 text-caption font-bold ml-1">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: '#ECFDF5',
+          borderColor: '#A7F3D0',
+          borderWidth: 1,
+          paddingHorizontal: 8,
+          paddingVertical: 2,
+          borderRadius: 999,
+        }}
+      >
+        <TrendingDown size={iconSize} color="#059669" />
+        <Text
+          style={{
+            color: '#047857',
+            fontSize: 11,
+            fontFamily: 'SpaceGrotesk_700Bold',
+            marginLeft: 4,
+          }}
+        >
           {rounded}%
         </Text>
       </View>
     );
   }
 
-  // Mais caro (Alerta de Inflação do Item)
+  // Mais caro (Inflação)
   if (rounded >= 2.5) {
     return (
-      <View className="flex-row items-center bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full">
-        <TrendingUp size={size === 'sm' ? 12 : 14} color="#DC2626" />
-        <Text className="text-rose-700 text-caption font-bold ml-1">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          backgroundColor: '#FEF2F2',
+          borderColor: '#FECACA',
+          borderWidth: 1,
+          paddingHorizontal: 8,
+          paddingVertical: 2,
+          borderRadius: 999,
+        }}
+      >
+        <TrendingUp size={iconSize} color="#DC2626" />
+        <Text
+          style={{
+            color: '#B91C1C',
+            fontSize: 11,
+            fontFamily: 'SpaceGrotesk_700Bold',
+            marginLeft: 4,
+          }}
+        >
           +{rounded}%
         </Text>
       </View>
@@ -48,9 +106,29 @@ export function PriceBadge({ currentPrice, previousPrice, size = 'sm' }: PriceBa
 
   // Preço Estável
   return (
-    <View className="flex-row items-center bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full">
-      <Minus size={size === 'sm' ? 10 : 12} color="#64748B" />
-      <Text className="text-slate-600 text-caption font-medium ml-1">Estável</Text>
+    <View
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        backgroundColor: '#F1F5F9',
+        borderColor: '#E2E8F0',
+        borderWidth: 1,
+        paddingHorizontal: 8,
+        paddingVertical: 2,
+        borderRadius: 999,
+      }}
+    >
+      <Minus size={iconSize} color="#64748B" />
+      <Text
+        style={{
+          color: '#475569',
+          fontSize: 11,
+          fontFamily: 'SpaceGrotesk_500Medium',
+          marginLeft: 4,
+        }}
+      >
+        Estável
+      </Text>
     </View>
   );
 }

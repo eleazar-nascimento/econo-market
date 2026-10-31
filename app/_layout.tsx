@@ -1,8 +1,8 @@
-import '../global.css';
 import React from 'react';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { View, ActivityIndicator } from 'react-native';
+import { SafeAreaProvider } from 'react-native-safe-area-context';
 import {
   useFonts,
   SpaceGrotesk_400Regular,
@@ -21,31 +21,46 @@ export default function RootLayout() {
 
   if (!fontsLoaded) {
     return (
-      <View className="flex-1 bg-slate-50 items-center justify-center">
+      <View
+        style={{
+          flex: 1,
+          backgroundColor: '#F8FAFC',
+          alignItems: 'center',
+          justifyContent: 'center',
+        }}
+      >
         <ActivityIndicator size="large" color="#059669" />
       </View>
     );
   }
 
   return (
-    <View className="flex-1 bg-slate-50">
-      <StatusBar style="dark" backgroundColor="#F8FAFC" />
-      <Stack
-        screenOptions={{
-          headerShown: false,
-          contentStyle: { backgroundColor: '#F8FAFC' },
-          animation: 'fade_from_bottom',
-        }}
-      >
-        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
-        <Stack.Screen
-          name="scan-review"
-          options={{
-            presentation: 'modal',
+    <SafeAreaProvider>
+      <View style={{ flex: 1, backgroundColor: '#F8FAFC' }}>
+        <StatusBar style="dark" />
+        <Stack
+          screenOptions={{
             headerShown: false,
+            contentStyle: { backgroundColor: '#F8FAFC' },
           }}
-        />
-      </Stack>
-    </View>
+        >
+          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="scan-review"
+            options={{
+              presentation: 'modal',
+              headerShown: false,
+            }}
+          />
+          <Stack.Screen
+            name="purchase-detail"
+            options={{
+              presentation: 'modal',
+              headerShown: false,
+            }}
+          />
+        </Stack>
+      </View>
+    </SafeAreaProvider>
   );
 }

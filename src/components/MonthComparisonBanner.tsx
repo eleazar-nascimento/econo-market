@@ -22,24 +22,63 @@ export function MonthComparisonBanner({
   const hasComparison = previousTotal > 0;
 
   return (
-    <View className="bg-white border border-slate-200 rounded-2xl p-4 shadow-sm mb-4">
-      <View className="flex-row items-center justify-between mb-3">
-        <View className="flex-row items-center">
-          <View className="w-8 h-8 rounded-full bg-emerald-50 items-center justify-center mr-2 border border-emerald-100">
+    <View
+      style={{
+        backgroundColor: '#FFFFFF',
+        borderColor: '#E2E8F0',
+        borderWidth: 1,
+        borderRadius: 20,
+        padding: 16,
+        marginBottom: 16,
+      }}
+    >
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          marginBottom: 12,
+        }}
+      >
+        <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+          <View
+            style={{
+              width: 32,
+              height: 32,
+              borderRadius: 16,
+              backgroundColor: '#ECFDF5',
+              borderColor: '#D1FAE5',
+              borderWidth: 1,
+              alignItems: 'center',
+              justifyContent: 'center',
+              marginRight: 8,
+            }}
+          >
             <DollarSign size={18} color="#059669" />
           </View>
-          <Text className="text-slate-900 font-bold text-headline">
+          <Text
+            style={{
+              color: '#0F172A',
+              fontSize: 17,
+              fontFamily: 'SpaceGrotesk_700Bold',
+            }}
+          >
             Comparativo Mensal
           </Text>
         </View>
 
         {hasComparison && (
           <View
-            className={`flex-row items-center px-2.5 py-1 rounded-full border ${
-              isCheaper
-                ? 'bg-emerald-50 border-emerald-200'
-                : 'bg-rose-50 border-rose-200'
-            }`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 10,
+              paddingVertical: 4,
+              borderRadius: 999,
+              borderWidth: 1,
+              backgroundColor: isCheaper ? '#ECFDF5' : '#FEF2F2',
+              borderColor: isCheaper ? '#A7F3D0' : '#FECACA',
+            }}
           >
             {isCheaper ? (
               <TrendingDown size={14} color="#059669" />
@@ -47,9 +86,12 @@ export function MonthComparisonBanner({
               <TrendingUp size={14} color="#DC2626" />
             )}
             <Text
-              className={`text-caption font-bold ml-1 ${
-                isCheaper ? 'text-emerald-700' : 'text-rose-700'
-              }`}
+              style={{
+                fontSize: 11,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginLeft: 4,
+                color: isCheaper ? '#047857' : '#B91C1C',
+              }}
             >
               {Math.abs(Math.round(percentChange * 10) / 10)}%{' '}
               {isCheaper ? 'mais econômico' : 'mais caro'}
@@ -58,37 +100,100 @@ export function MonthComparisonBanner({
         )}
       </View>
 
-      <View className="flex-row items-center justify-between pt-3 border-t border-slate-100">
-        <View>
-          <Text className="text-slate-500 text-caption font-semibold uppercase tracking-wider">
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingTop: 12,
+          borderTopWidth: 1,
+          borderTopColor: '#F1F5F9',
+        }}
+      >
+        <View style={{ flex: 1 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: '#64748B',
+              fontSize: 11,
+              fontFamily: 'SpaceGrotesk_600SemiBold',
+              textTransform: 'uppercase',
+            }}
+          >
             {currentMonthName}
           </Text>
-          <Text className="text-slate-900 text-title-3 font-bold mt-0.5">
+          <Text
+            style={{
+              color: '#0F172A',
+              fontSize: 18,
+              fontFamily: 'SpaceGrotesk_700Bold',
+              marginTop: 2,
+            }}
+          >
             {formatCurrencyBRL(currentTotal)}
           </Text>
         </View>
 
-        <View className="h-8 w-px bg-slate-200 mx-2" />
+        <View
+          style={{
+            height: 32,
+            width: 1,
+            backgroundColor: '#E2E8F0',
+            marginHorizontal: 8,
+          }}
+        />
 
-        <View>
-          <Text className="text-slate-500 text-caption font-semibold uppercase tracking-wider">
+        <View style={{ flex: 1 }}>
+          <Text
+            numberOfLines={1}
+            style={{
+              color: '#64748B',
+              fontSize: 11,
+              fontFamily: 'SpaceGrotesk_600SemiBold',
+              textTransform: 'uppercase',
+            }}
+          >
             {previousMonthName}
           </Text>
-          <Text className="text-slate-600 text-title-3 font-semibold mt-0.5">
+          <Text
+            style={{
+              color: '#475569',
+              fontSize: 18,
+              fontFamily: 'SpaceGrotesk_600SemiBold',
+              marginTop: 2,
+            }}
+          >
             {formatCurrencyBRL(previousTotal)}
           </Text>
         </View>
 
-        <View className="h-8 w-px bg-slate-200 mx-2" />
+        <View
+          style={{
+            height: 32,
+            width: 1,
+            backgroundColor: '#E2E8F0',
+            marginHorizontal: 8,
+          }}
+        />
 
-        <View className="items-end">
-          <Text className="text-slate-500 text-caption font-semibold uppercase tracking-wider">
+        <View style={{ flex: 1, alignItems: 'flex-end' }}>
+          <Text
+            style={{
+              color: '#64748B',
+              fontSize: 11,
+              fontFamily: 'SpaceGrotesk_600SemiBold',
+              textTransform: 'uppercase',
+            }}
+          >
             Diferença
           </Text>
           <Text
-            className={`text-title-3 font-bold mt-0.5 ${
-              isCheaper ? 'text-emerald-600' : 'text-rose-600'
-            }`}
+            style={{
+              fontSize: 18,
+              fontFamily: 'SpaceGrotesk_700Bold',
+              marginTop: 2,
+              color: isCheaper ? '#059669' : '#DC2626',
+            }}
           >
             {diff > 0 ? '+' : ''}
             {formatCurrencyBRL(diff)}

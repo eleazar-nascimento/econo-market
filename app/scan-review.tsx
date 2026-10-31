@@ -16,7 +16,10 @@ import {
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useShoppingStore } from '../src/store/shoppingStore';
-import { ScannedInvoiceResult, ScannedInvoiceItem } from '../src/services/nfceParser';
+import {
+  ScannedInvoiceResult,
+  ScannedInvoiceItem,
+} from '../src/services/nfceParser';
 import { PriceBadge } from '../src/components/PriceBadge';
 import { formatCurrencyBRL } from '../src/services/pricingService';
 import { triggerSuccessHaptic } from '../src/utils/haptics';
@@ -67,74 +70,217 @@ export default function ScanReviewScreen() {
   };
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: '#F8FAFC' }}
+      edges={['top', 'left', 'right']}
+    >
       {/* Barra Superior */}
-      <View className="px-5 pt-3 pb-3.5 flex-row items-center justify-between border-b border-slate-200 bg-white shadow-2xs">
+      <View
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 14,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottomWidth: 1,
+          borderBottomColor: '#E2E8F0',
+          backgroundColor: '#FFFFFF',
+        }}
+      >
         <TouchableOpacity
           onPress={() => router.back()}
-          className="w-10 h-10 rounded-xl bg-slate-100 items-center justify-center border border-slate-200"
+          style={{
+            width: 40,
+            height: 40,
+            borderRadius: 12,
+            backgroundColor: '#F1F5F9',
+            alignItems: 'center',
+            justifyContent: 'center',
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+          }}
         >
           <ArrowLeft size={20} color="#0F172A" />
         </TouchableOpacity>
 
-        <Text className="text-slate-900 text-title-3 font-bold">
+        <Text
+          style={{
+            color: '#0F172A',
+            fontSize: 19,
+            fontFamily: 'SpaceGrotesk_700Bold',
+          }}
+        >
           Conferência da Nota
         </Text>
 
-        <View className="w-10" />
+        <View style={{ width: 40 }} />
       </View>
 
       <ScrollView
-        className="flex-1 px-5 pt-4"
+        style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 110 }}
       >
         {/* Cartão de Resumo do Cupom */}
-        <View className="bg-white border border-slate-200 rounded-2xl p-4 mb-4 shadow-sm">
-          <View className="flex-row items-center justify-between mb-2">
-            <View className="flex-row items-center">
+        <View
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            borderRadius: 16,
+            padding: 16,
+            marginBottom: 16,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
               <Store size={18} color="#059669" />
-              <Text className="text-slate-900 text-headline font-bold ml-2">
+              <Text
+                style={{
+                  color: '#0F172A',
+                  fontSize: 17,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 8,
+                }}
+              >
                 {storeName}
               </Text>
             </View>
-            <View className="flex-row items-center bg-slate-100 px-2.5 py-1 rounded-full">
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#F1F5F9',
+                paddingHorizontal: 10,
+                paddingVertical: 4,
+                borderRadius: 999,
+              }}
+            >
               <Calendar size={13} color="#64748B" />
-              <Text className="text-slate-600 text-caption font-semibold ml-1.5">
+              <Text
+                style={{
+                  color: '#475569',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_600SemiBold',
+                  marginLeft: 6,
+                }}
+              >
                 {date}
               </Text>
             </View>
           </View>
 
-          <View className="flex-row items-center justify-between pt-2.5 border-t border-slate-100 mt-2">
-            <Text className="text-slate-500 text-body font-medium">Total da Nota:</Text>
-            <Text className="text-brand-600 text-title-1 font-bold">
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              paddingTop: 10,
+              borderTopWidth: 1,
+              borderTopColor: '#F1F5F9',
+              marginTop: 8,
+            }}
+          >
+            <Text
+              style={{
+                color: '#64748B',
+                fontSize: 15,
+                fontFamily: 'SpaceGrotesk_500Medium',
+              }}
+            >
+              Total da Nota:
+            </Text>
+            <Text
+              style={{
+                color: '#059669',
+                fontSize: 26,
+                fontFamily: 'SpaceGrotesk_700Bold',
+              }}
+            >
               {formatCurrencyBRL(calculatedTotal)}
             </Text>
           </View>
 
-          <View className="bg-emerald-50 border border-emerald-200 rounded-xl p-3 mt-3 flex-row items-center">
+          <View
+            style={{
+              backgroundColor: '#ECFDF5',
+              borderWidth: 1,
+              borderColor: '#A7F3D0',
+              borderRadius: 12,
+              padding: 12,
+              marginTop: 12,
+              flexDirection: 'row',
+              alignItems: 'center',
+            }}
+          >
             <CheckCircle2 size={16} color="#059669" />
-            <Text className="text-emerald-800 text-caption font-semibold ml-2 flex-1">
-              {items.length} itens detectados e prontos para alimentar a base de preços do mês!
+            <Text
+              style={{
+                color: '#065F46',
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_600SemiBold',
+                marginLeft: 8,
+                flex: 1,
+              }}
+            >
+              {items.length} itens detectados e prontos para alimentar a base de
+              preços do mês!
             </Text>
           </View>
         </View>
 
-        <Text className="text-slate-900 text-headline font-bold mb-3">
+        <Text
+          style={{
+            color: '#0F172A',
+            fontSize: 17,
+            fontFamily: 'SpaceGrotesk_700Bold',
+            marginBottom: 12,
+          }}
+        >
           Produtos Encontrados na Nota ({items.length})
         </Text>
 
         {/* Lista de Itens Encontrados */}
-        <View className="gap-2.5">
+        <View style={{ gap: 10 }}>
           {items.map((item) => (
             <View
               key={item.id}
-              className="bg-white border border-slate-200 rounded-2xl p-4 flex-row items-center justify-between shadow-2xs"
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                borderRadius: 16,
+                padding: 16,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+              }}
             >
-              <View className="flex-1 mr-3">
-                <View className="flex-row items-center flex-wrap mb-1">
-                  <Text className="text-slate-900 text-body font-bold mr-2">
+              <View style={{ flex: 1, marginRight: 12 }}>
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    flexWrap: 'wrap',
+                    marginBottom: 4,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#0F172A',
+                      fontSize: 16,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      marginRight: 8,
+                    }}
+                  >
                     {item.name}
                   </Text>
                   <PriceBadge
@@ -143,10 +289,17 @@ export default function ScanReviewScreen() {
                   />
                 </View>
 
-                <Text className="text-slate-500 text-caption font-medium">
-                  {item.quantity} {item.unit} × {formatCurrencyBRL(item.unitPrice)}
+                <Text
+                  style={{
+                    color: '#64748B',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_500Medium',
+                  }}
+                >
+                  {item.quantity} {item.unit} ×{' '}
+                  {formatCurrencyBRL(item.unitPrice)}
                   {item.previousPrice && (
-                    <Text className="text-slate-400">
+                    <Text style={{ color: '#94A3B8' }}>
                       {' '}
                       (era {formatCurrencyBRL(item.previousPrice)})
                     </Text>
@@ -154,14 +307,20 @@ export default function ScanReviewScreen() {
                 </Text>
               </View>
 
-              <View className="items-end">
-                <Text className="text-slate-900 text-headline font-bold">
+              <View style={{ alignItems: 'flex-end' }}>
+                <Text
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 17,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                  }}
+                >
                   {formatCurrencyBRL(item.totalPrice)}
                 </Text>
                 <TouchableOpacity
                   onPress={() => handleRemoveItem(item.id)}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  className="mt-1"
+                  style={{ marginTop: 4 }}
                 >
                   <Trash2 size={16} color="#94A3B8" />
                 </TouchableOpacity>
@@ -172,14 +331,40 @@ export default function ScanReviewScreen() {
       </ScrollView>
 
       {/* Barra Fixa Inferior de Confirmação */}
-      <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-5 py-3.5 shadow-lg">
+      <View
+        style={{
+          position: 'absolute',
+          bottom: 0,
+          left: 0,
+          right: 0,
+          backgroundColor: '#FFFFFF',
+          borderTopWidth: 1,
+          borderTopColor: '#E2E8F0',
+          paddingHorizontal: 20,
+          paddingVertical: 14,
+        }}
+      >
         <TouchableOpacity
           activeOpacity={0.8}
           onPress={handleConfirmAndSave}
-          className="bg-brand-600 py-4 rounded-xl items-center justify-center flex-row shadow-sm"
+          style={{
+            backgroundColor: '#059669',
+            paddingVertical: 16,
+            borderRadius: 12,
+            alignItems: 'center',
+            justifyContent: 'center',
+            flexDirection: 'row',
+          }}
         >
           <CheckCircle2 size={20} color="#FFFFFF" />
-          <Text className="text-white text-headline font-bold ml-2">
+          <Text
+            style={{
+              color: '#FFFFFF',
+              fontSize: 16,
+              fontFamily: 'SpaceGrotesk_700Bold',
+              marginLeft: 8,
+            }}
+          >
             Salvar Compra e Atualizar Preços
           </Text>
         </TouchableOpacity>

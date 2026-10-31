@@ -10,7 +10,7 @@ import ShoppingItem from './models/ShoppingItem';
 import Purchase from './models/Purchase';
 import PurchaseItem from './models/PurchaseItem';
 
-const adapter = Platform.select({
+const adapter = Platform.select<any>({
   web: new LokiJSAdapter({
     schema,
     useWebWorker: false,

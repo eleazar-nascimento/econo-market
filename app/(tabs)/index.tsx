@@ -6,6 +6,7 @@ import {
   TouchableOpacity,
   TextInput,
   Modal,
+  Alert,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -15,25 +16,33 @@ import {
   QrCode,
   CheckCircle2,
   X,
-  Sparkles,
+  Calendar,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useShoppingStore } from '../../src/store/shoppingStore';
 import { ShoppingListItemCard } from '../../src/components/ShoppingListItemCard';
 import { MonthComparisonBanner } from '../../src/components/MonthComparisonBanner';
 import { formatCurrencyBRL } from '../../src/services/pricingService';
+import {
+  triggerSelectionHaptic,
+  triggerSuccessHaptic,
+} from '../../src/utils/haptics';
 
 export default function ShoppingListScreen() {
   const router = useRouter();
   const {
     items,
-    activeMonth,
+    months,
+    selectedMonthId,
+    setSelectedMonthId,
     previousMonth,
     previousMonthTotal,
+    purchases,
     toggleCheck,
     removeItem,
     addItem,
     clonePreviousMonthList,
+    cloneSpecificMonthList,
     getCurrentTotal,
     getCheckedTotal,
     getCheckedCount,
@@ -44,6 +53,14 @@ export default function ShoppingListScreen() {
   const [newItemQty, setNewItemQty] = useState('1');
   const [newItemPrice, setNewItemPrice] = useState('');
   const [newItemUnit, setNewItemUnit] = useState('UN');
+
+  const isCurrentActiveMonth = selectedMonthId === '2026-11';
+  const selectedMonthObj =
+    months.find((m) => m.id === selectedMonthId) || months[0];
+
+  const pastMonthPurchase = purchases.find(
+    (p) => p.monthId === selectedMonthId
+  );
 
   const { checked, total } = getCheckedCount();
   const currentTotal = getCurrentTotal();
@@ -71,153 +88,639 @@ export default function ShoppingListScreen() {
     setIsAddModalOpen(false);
   };
 
+  const handleCloneMonth = (monthId: string) => {
+    triggerSuccessHaptic();
+    cloneSpecificMonthList(monthId);
+    Alert.alert(
+      'Cesta Clonada!',
+      `Os itens do mês selecionado foram carregados para a sua lista de Novembro / 2026 com os últimos preços conhecidos.`
+    );
+  };
+
   return (
-    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
-      {/* Cabeçalho Fresh Market */}
-      <View className="px-5 pt-3 pb-3.5 flex-row items-center justify-between border-b border-slate-200 bg-white shadow-2xs">
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: '#F8FAFC' }}
+      edges={['top', 'left', 'right']}
+    >
+      {/* Cabeçalho */}
+      <View
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 10,
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          borderBottomWidth: 1,
+          borderBottomColor: '#E2E8F0',
+          backgroundColor: '#FFFFFF',
+        }}
+      >
         <View>
-          <Text className="text-emerald-700 text-caption font-bold uppercase tracking-wider">
-            Compras do Mês
+          <Text
+            style={{
+              color: '#047857',
+              fontSize: 12,
+              fontFamily: 'SpaceGrotesk_700Bold',
+              textTransform: 'uppercase',
+              letterSpacing: 0.8,
+            }}
+          >
+            {isCurrentActiveMonth ? 'Lista Ativa' : 'Arquivo Histórico'}
           </Text>
-          <Text className="text-slate-900 text-title-2 font-bold">
-            {activeMonth}
+          <Text
+            style={{
+              color: '#0F172A',
+              fontSize: 22,
+              fontFamily: 'SpaceGrotesk_700Bold',
+            }}
+          >
+            {selectedMonthObj.label}
           </Text>
         </View>
 
-        <View className="flex-row items-center gap-2">
-          <TouchableOpacity
-            activeOpacity={0.7}
-            onPress={clonePreviousMonthList}
-            className="flex-row items-center bg-slate-100 border border-slate-200 px-3 py-2 rounded-xl"
-          >
-            <Copy size={15} color="#475569" />
-            <Text className="text-slate-700 text-caption font-bold ml-1.5">
-              Repetir Mês
-            </Text>
-          </TouchableOpacity>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          {isCurrentActiveMonth ? (
+            <>
+              <TouchableOpacity
+                activeOpacity={0.7}
+                onPress={clonePreviousMonthList}
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#F1F5F9',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  borderRadius: 12,
+                }}
+              >
+                <Copy size={15} color="#475569" />
+                <Text
+                  style={{
+                    color: '#334155',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 6,
+                  }}
+                >
+                  Repetir Mês
+                </Text>
+              </TouchableOpacity>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => setIsAddModalOpen(true)}
-            className="w-10 h-10 rounded-xl bg-brand-600 items-center justify-center shadow-sm"
-          >
-            <Plus size={22} color="#FFFFFF" strokeWidth={2.5} />
-          </TouchableOpacity>
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => setIsAddModalOpen(true)}
+                style={{
+                  width: 40,
+                  height: 40,
+                  borderRadius: 12,
+                  backgroundColor: '#059669',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Plus size={22} color="#FFFFFF" strokeWidth={2.5} />
+              </TouchableOpacity>
+            </>
+          ) : (
+            <TouchableOpacity
+              activeOpacity={0.7}
+              onPress={() => handleCloneMonth(selectedMonthId)}
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#059669',
+                paddingHorizontal: 14,
+                paddingVertical: 8,
+                borderRadius: 12,
+              }}
+            >
+              <Copy size={15} color="#FFFFFF" />
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 6,
+                }}
+              >
+                Clonar para Mês Atual
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       </View>
 
+      {/* Carrossel de Navegação de Meses */}
+      <View
+        style={{
+          backgroundColor: '#FFFFFF',
+          paddingHorizontal: 20,
+          paddingVertical: 8,
+          borderBottomWidth: 1,
+          borderBottomColor: '#F1F5F9',
+        }}
+      >
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
+          {months.map((m) => {
+            const isSelected = m.id === selectedMonthId;
+            const isCurrent = m.id === '2026-11';
+
+            return (
+              <TouchableOpacity
+                key={m.id}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  setSelectedMonthId(m.id);
+                }}
+                style={{
+                  paddingHorizontal: 12,
+                  paddingVertical: 6,
+                  borderRadius: 999,
+                  borderWidth: 1,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: isSelected ? '#059669' : '#F1F5F9',
+                  borderColor: isSelected ? '#059669' : '#E2E8F0',
+                }}
+              >
+                {isCurrent && (
+                  <View
+                    style={{
+                      width: 8,
+                      height: 8,
+                      borderRadius: 4,
+                      marginRight: 6,
+                      backgroundColor: isSelected ? '#FFFFFF' : '#10B981',
+                    }}
+                  />
+                )}
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    color: isSelected ? '#FFFFFF' : '#334155',
+                  }}
+                >
+                  {m.shortLabel} {isCurrent ? '(Atual)' : ''}
+                </Text>
+              </TouchableOpacity>
+            );
+          })}
+        </ScrollView>
+      </View>
+
       <ScrollView
-        className="flex-1 px-5 pt-4"
+        style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 120 }}
       >
-        {/* Banner Comparativo do Carrinho */}
-        <MonthComparisonBanner
-          currentTotal={currentTotal}
-          previousTotal={previousMonthTotal}
-          currentMonthName="Total Previsto"
-          previousMonthName={previousMonth}
-        />
-
-        {/* Barra de Progresso no Supermercado */}
-        <View className="bg-white border border-slate-200 rounded-2xl p-3.5 mb-4 shadow-sm">
-          <View className="flex-row items-center justify-between mb-2">
-            <View className="flex-row items-center">
-              <ShoppingCart size={16} color="#059669" />
-              <Text className="text-slate-800 text-callout font-semibold ml-2">
-                Itens no Carrinho
-              </Text>
-            </View>
-            <Text className="text-emerald-700 text-caption font-bold">
-              {checked} de {total} ({total > 0 ? Math.round((checked / total) * 100) : 0}%)
-            </Text>
-          </View>
-          <View className="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
-            <View
-              className="h-full bg-brand-600 rounded-full transition-all"
-              style={{ width: `${total > 0 ? (checked / total) * 100 : 0}%` }}
+        {isCurrentActiveMonth ? (
+          /* ================= VISÃO DO MÊS ATIVO (NOVEMBRO) ================= */
+          <View>
+            <MonthComparisonBanner
+              currentTotal={currentTotal}
+              previousTotal={previousMonthTotal}
+              currentMonthName="Total Previsto"
+              previousMonthName={previousMonth}
             />
-          </View>
-        </View>
 
-        {/* Itens Pendentes (A Comprar) */}
-        <View className="mb-6">
-          <View className="flex-row items-center justify-between mb-2.5">
-            <Text className="text-slate-900 text-headline font-bold">
-              A Comprar ({pendingItems.length})
-            </Text>
-          </View>
-
-          {pendingItems.length === 0 ? (
-            <View className="bg-emerald-50/60 border border-dashed border-emerald-200 rounded-2xl p-6 items-center justify-center">
-              <CheckCircle2 size={36} color="#059669" />
-              <Text className="text-slate-900 text-body font-bold mt-2">
-                Tudo no carrinho!
-              </Text>
-              <Text className="text-slate-600 text-caption mt-1 text-center max-w-xs">
-                Você conferiu toda a lista. No caixa, basta escanear a nota fiscal para registrar os preços finais.
-              </Text>
+            {/* Barra de Progresso no Supermercado */}
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                borderRadius: 16,
+                padding: 14,
+                marginBottom: 16,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <ShoppingCart size={16} color="#059669" />
+                  <Text
+                    style={{
+                      color: '#1E293B',
+                      fontSize: 15,
+                      fontFamily: 'SpaceGrotesk_600SemiBold',
+                      marginLeft: 8,
+                    }}
+                  >
+                    Itens no Carrinho
+                  </Text>
+                </View>
+                <Text
+                  style={{
+                    color: '#047857',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                  }}
+                >
+                  {checked} de {total} (
+                  {total > 0 ? Math.round((checked / total) * 100) : 0}%)
+                </Text>
+              </View>
+              <View
+                style={{
+                  width: '100%',
+                  height: 10,
+                  backgroundColor: '#F1F5F9',
+                  borderRadius: 999,
+                  overflow: 'hidden',
+                }}
+              >
+                <View
+                  style={{
+                    height: '100%',
+                    backgroundColor: '#059669',
+                    borderRadius: 999,
+                    width: `${total > 0 ? (checked / total) * 100 : 0}%`,
+                  }}
+                />
+              </View>
             </View>
-          ) : (
-            pendingItems.map((item) => (
-              <ShoppingListItemCard
-                key={item.id}
-                item={item}
-                onToggleCheck={toggleCheck}
-                onDelete={removeItem}
-              />
-            ))
-          )}
-        </View>
 
-        {/* Itens Já Marcados (No Carrinho) */}
-        {checkedItems.length > 0 && (
-          <View className="mb-4">
-            <Text className="text-slate-500 text-headline font-bold mb-2.5">
-              No Carrinho ({checkedItems.length}) — {formatCurrencyBRL(checkedTotal)}
+            {/* Itens Pendentes (A Comprar) */}
+            <View style={{ marginBottom: 24 }}>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 10,
+                }}
+              >
+                <Text
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 17,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                  }}
+                >
+                  A Comprar ({pendingItems.length})
+                </Text>
+              </View>
+
+              {pendingItems.length === 0 ? (
+                <View
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    borderWidth: 1,
+                    borderStyle: 'dashed',
+                    borderColor: '#A7F3D0',
+                    borderRadius: 16,
+                    padding: 24,
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <CheckCircle2 size={36} color="#059669" />
+                  <Text
+                    style={{
+                      color: '#0F172A',
+                      fontSize: 16,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      marginTop: 8,
+                    }}
+                  >
+                    Tudo no carrinho!
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#475569',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_400Regular',
+                      marginTop: 4,
+                      textAlign: 'center',
+                      maxWidth: 280,
+                    }}
+                  >
+                    Você conferiu toda a lista. No caixa, basta escanear a nota
+                    fiscal para registrar os preços finais.
+                  </Text>
+                </View>
+              ) : (
+                pendingItems.map((item) => (
+                  <ShoppingListItemCard
+                    key={item.id}
+                    item={item}
+                    onToggleCheck={toggleCheck}
+                    onDelete={removeItem}
+                  />
+                ))
+              )}
+            </View>
+
+            {/* Itens Já Marcados (No Carrinho) */}
+            {checkedItems.length > 0 && (
+              <View style={{ marginBottom: 16 }}>
+                <Text
+                  style={{
+                    color: '#64748B',
+                    fontSize: 17,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginBottom: 10,
+                  }}
+                >
+                  No Carrinho ({checkedItems.length}) —{' '}
+                  {formatCurrencyBRL(checkedTotal)}
+                </Text>
+
+                {checkedItems.map((item) => (
+                  <ShoppingListItemCard
+                    key={item.id}
+                    item={item}
+                    onToggleCheck={toggleCheck}
+                    onDelete={removeItem}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        ) : (
+          /* ================= VISÃO DE MÊS HISTÓRICO ARQUIVADO ================= */
+          <View>
+            <View
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#A7F3D0',
+                borderRadius: 16,
+                padding: 16,
+                marginBottom: 16,
+              }}
+            >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  marginBottom: 8,
+                }}
+              >
+                <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+                  <Calendar size={18} color="#059669" />
+                  <Text
+                    style={{
+                      color: '#0F172A',
+                      fontSize: 17,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      marginLeft: 8,
+                    }}
+                  >
+                    Compra de {selectedMonthObj.label}
+                  </Text>
+                </View>
+                <View
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    paddingHorizontal: 10,
+                    paddingVertical: 2,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    borderColor: '#D1FAE5',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#047857',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
+                    Finalizada
+                  </Text>
+                </View>
+              </View>
+
+              <Text
+                style={{
+                  color: '#64748B',
+                  fontSize: 15,
+                  fontFamily: 'SpaceGrotesk_400Regular',
+                }}
+              >
+                Valor total pago na época:{' '}
+                <Text
+                  style={{
+                    color: '#0F172A',
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                  }}
+                >
+                  {formatCurrencyBRL(selectedMonthObj.totalAmount)}
+                </Text>
+              </Text>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleCloneMonth(selectedMonthId)}
+                style={{
+                  marginTop: 14,
+                  backgroundColor: '#059669',
+                  paddingVertical: 12,
+                  borderRadius: 12,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'row',
+                }}
+              >
+                <Copy size={16} color="#FFFFFF" />
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Usar estes{' '}
+                  {pastMonthPurchase?.items.length ||
+                    selectedMonthObj.itemsCount}{' '}
+                  itens na lista atual
+                </Text>
+              </TouchableOpacity>
+            </View>
+
+            <Text
+              style={{
+                color: '#0F172A',
+                fontSize: 17,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginBottom: 12,
+              }}
+            >
+              Produtos Registrados neste Mês
             </Text>
 
-            {checkedItems.map((item) => (
-              <ShoppingListItemCard
-                key={item.id}
-                item={item}
-                onToggleCheck={toggleCheck}
-                onDelete={removeItem}
-              />
-            ))}
+            <View style={{ gap: 10 }}>
+              {pastMonthPurchase?.items.map((item) => (
+                <View
+                  key={item.id}
+                  style={{
+                    backgroundColor: '#FFFFFF',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    borderRadius: 16,
+                    padding: 16,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                  }}
+                >
+                  <View style={{ flex: 1, marginRight: 12 }}>
+                    <Text
+                      style={{
+                        color: '#0F172A',
+                        fontSize: 16,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginBottom: 2,
+                      }}
+                    >
+                      {item.name}
+                    </Text>
+                    <Text
+                      style={{
+                        color: '#64748B',
+                        fontSize: 12,
+                        fontFamily: 'SpaceGrotesk_500Medium',
+                      }}
+                    >
+                      {item.quantity} {item.unit} ×{' '}
+                      {formatCurrencyBRL(item.unitPrice)}
+                    </Text>
+                  </View>
+
+                  <Text
+                    style={{
+                      color: '#0F172A',
+                      fontSize: 17,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
+                    {formatCurrencyBRL(item.totalPrice)}
+                  </Text>
+                </View>
+              ))}
+            </View>
           </View>
         )}
       </ScrollView>
 
-      {/* Sticky Bottom Bar - Polegar com Totalizador e Scanner */}
-      <View className="absolute bottom-0 left-0 right-0 bg-white border-t border-slate-200 px-5 py-3.5 flex-row items-center justify-between shadow-lg">
-        <View>
-          <Text className="text-slate-500 text-caption uppercase font-semibold">
-            Subtotal no Carrinho
-          </Text>
-          <Text className="text-slate-900 text-title-2 font-bold">
-            {formatCurrencyBRL(checkedTotal)}
-          </Text>
-        </View>
-
-        <TouchableOpacity
-          activeOpacity={0.8}
-          onPress={() => router.push('/(tabs)/scanner')}
-          className="flex-row items-center bg-brand-600 px-4 py-3 rounded-xl shadow-sm"
+      {/* Sticky Bottom Bar */}
+      {isCurrentActiveMonth && (
+        <View
+          style={{
+            position: 'absolute',
+            bottom: 0,
+            left: 0,
+            right: 0,
+            backgroundColor: '#FFFFFF',
+            borderTopWidth: 1,
+            borderTopColor: '#E2E8F0',
+            paddingHorizontal: 20,
+            paddingVertical: 14,
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
         >
-          <QrCode size={18} color="#FFFFFF" />
-          <Text className="text-white font-bold text-callout ml-2">
-            Escanear Nota
-          </Text>
-        </TouchableOpacity>
-      </View>
+          <View>
+            <Text
+              style={{
+                color: '#64748B',
+                fontSize: 11,
+                fontFamily: 'SpaceGrotesk_600SemiBold',
+                textTransform: 'uppercase',
+              }}
+            >
+              Subtotal no Carrinho
+            </Text>
+            <Text
+              style={{
+                color: '#0F172A',
+                fontSize: 22,
+                fontFamily: 'SpaceGrotesk_700Bold',
+              }}
+            >
+              {formatCurrencyBRL(checkedTotal)}
+            </Text>
+          </View>
+
+          <TouchableOpacity
+            activeOpacity={0.8}
+            onPress={() => router.push('/(tabs)/scanner')}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              backgroundColor: '#059669',
+              paddingHorizontal: 16,
+              paddingVertical: 12,
+              borderRadius: 12,
+            }}
+          >
+            <QrCode size={18} color="#FFFFFF" />
+            <Text
+              style={{
+                color: '#FFFFFF',
+                fontSize: 14,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginLeft: 8,
+              }}
+            >
+              Escanear Nota
+            </Text>
+          </TouchableOpacity>
+        </View>
+      )}
 
       {/* Modal para Adicionar Produto */}
       <Modal visible={isAddModalOpen} transparent animationType="slide">
-        <View className="flex-1 bg-black/40 justify-end">
-          <View className="bg-white rounded-t-3xl p-6 shadow-xl border-t border-slate-200">
-            <View className="flex-row items-center justify-between mb-4">
-              <Text className="text-slate-900 text-title-3 font-bold">
+        <View
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 23, 42, 0.45)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderTopLeftRadius: 24,
+              borderTopRightRadius: 24,
+              padding: 24,
+              borderTopWidth: 1,
+              borderTopColor: '#E2E8F0',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 16,
+              }}
+            >
+              <Text
+                style={{
+                  color: '#0F172A',
+                  fontSize: 19,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                }}
+              >
                 Novo Produto na Lista
               </Text>
               <TouchableOpacity onPress={() => setIsAddModalOpen(false)}>
@@ -225,7 +728,14 @@ export default function ShoppingListScreen() {
               </TouchableOpacity>
             </View>
 
-            <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
+            <Text
+              style={{
+                color: '#334155',
+                fontSize: 14,
+                fontFamily: 'SpaceGrotesk_600SemiBold',
+                marginBottom: 6,
+              }}
+            >
               Nome do Item
             </Text>
             <TextInput
@@ -233,24 +743,59 @@ export default function ShoppingListScreen() {
               onChangeText={setNewItemName}
               placeholder="Ex: Leite Desnatado 1L"
               placeholderTextColor="#94A3B8"
-              className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body mb-4"
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                borderRadius: 12,
+                paddingHorizontal: 16,
+                paddingVertical: 12,
+                color: '#0F172A',
+                fontSize: 15,
+                fontFamily: 'SpaceGrotesk_500Medium',
+                marginBottom: 16,
+              }}
             />
 
-            <View className="flex-row gap-3 mb-6">
-              <View className="flex-1">
-                <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
+            <View style={{ flexDirection: 'row', gap: 12, marginBottom: 24 }}>
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: '#334155',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                    marginBottom: 6,
+                  }}
+                >
                   Quantidade
                 </Text>
                 <TextInput
                   value={newItemQty}
                   onChangeText={setNewItemQty}
                   keyboardType="numeric"
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body"
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    color: '#0F172A',
+                    fontSize: 15,
+                    fontFamily: 'SpaceGrotesk_500Medium',
+                  }}
                 />
               </View>
 
-              <View className="flex-1">
-                <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: '#334155',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                    marginBottom: 6,
+                  }}
+                >
                   Unidade
                 </Text>
                 <TextInput
@@ -258,12 +803,29 @@ export default function ShoppingListScreen() {
                   onChangeText={setNewItemUnit}
                   placeholder="UN, KG..."
                   placeholderTextColor="#94A3B8"
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body"
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    color: '#0F172A',
+                    fontSize: 15,
+                    fontFamily: 'SpaceGrotesk_500Medium',
+                  }}
                 />
               </View>
 
-              <View className="flex-1">
-                <Text className="text-slate-700 text-callout mb-1.5 font-semibold">
+              <View style={{ flex: 1 }}>
+                <Text
+                  style={{
+                    color: '#334155',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                    marginBottom: 6,
+                  }}
+                >
                   Preço Estimado
                 </Text>
                 <TextInput
@@ -272,7 +834,17 @@ export default function ShoppingListScreen() {
                   keyboardType="numeric"
                   placeholder="0,00"
                   placeholderTextColor="#94A3B8"
-                  className="bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-slate-900 text-body"
+                  style={{
+                    backgroundColor: '#F8FAFC',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    borderRadius: 12,
+                    paddingHorizontal: 16,
+                    paddingVertical: 12,
+                    color: '#0F172A',
+                    fontSize: 15,
+                    fontFamily: 'SpaceGrotesk_500Medium',
+                  }}
                 />
               </View>
             </View>
@@ -280,9 +852,21 @@ export default function ShoppingListScreen() {
             <TouchableOpacity
               activeOpacity={0.8}
               onPress={handleAddNewItem}
-              className="bg-brand-600 py-3.5 rounded-xl items-center justify-center shadow-sm"
+              style={{
+                backgroundColor: '#059669',
+                paddingVertical: 14,
+                borderRadius: 12,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
             >
-              <Text className="text-white text-headline font-bold">
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 16,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                }}
+              >
                 Adicionar à Lista
               </Text>
             </TouchableOpacity>

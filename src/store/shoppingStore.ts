@@ -2,21 +2,425 @@ import { create } from 'zustand';
 import { ShoppingItemUI } from '../components/ShoppingListItemCard';
 import { ScannedInvoiceResult } from '../services/nfceParser';
 
+export interface MonthRecord {
+  id: string; // '2026-11'
+  label: string; // 'Novembro / 2026'
+  shortLabel: string; // 'Nov/26'
+  monthIndex: number;
+  year: number;
+  totalAmount: number;
+  status: 'active' | 'completed';
+  itemsCount: number;
+  savingsVsPrevious?: number;
+  categoriesBreakdown: {
+    name: string;
+    amount: number;
+    percent: number;
+    color: string;
+  }[];
+}
+
+export interface PurchaseItemDetail {
+  id: string;
+  name: string;
+  quantity: number;
+  unit: string;
+  unitPrice: number;
+  totalPrice: number;
+  category: string;
+  barcode?: string;
+  previousPrice?: number;
+}
+
+export interface HistoricalPurchase {
+  id: string;
+  monthId: string;
+  storeName: string;
+  date: string;
+  total: number;
+  itemsCount: number;
+  origin: 'qr_nfce' | 'ocr_photo' | 'manual';
+  nfeAccessKey?: string;
+  savingsComparedToPrevious?: number;
+  items: PurchaseItemDetail[];
+}
+
+export interface TrackedProductPrice {
+  name: string;
+  category: string;
+  unit: string;
+  history: {
+    monthId: string;
+    monthLabel: string;
+    price: number;
+  }[];
+  currentPrice: number;
+  lowestPrice: number;
+  highestPrice: number;
+  priceTrendPercent: number;
+}
+
 interface ShoppingState {
+  // Mês Selecionado para Navegação na Lista
+  selectedMonthId: string;
+  setSelectedMonthId: (id: string) => void;
+
+  // Meses Selecionados para o Comparativo Flexível
+  comparisonMonthAId: string;
+  comparisonMonthBId: string;
+  setComparisonMonths: (monthA: string, monthB: string) => void;
+
+  // Lista Ativa do Mês Atual (Novembro / 2026)
   items: ShoppingItemUI[];
   activeMonth: string;
   previousMonth: string;
   previousMonthTotal: number;
+
+  // Compra Selecionada para Detalhes / Modal
+  selectedPurchase: HistoricalPurchase | null;
+  setSelectedPurchase: (purchase: HistoricalPurchase | null) => void;
+
+  // Registros Históricos de Meses e Compras
+  months: MonthRecord[];
+  purchases: HistoricalPurchase[];
+  trackedProducts: TrackedProductPrice[];
+
+  // Ações da Lista
   toggleCheck: (id: string) => void;
   addItem: (item: Omit<ShoppingItemUI, 'id' | 'isChecked'>) => void;
   removeItem: (id: string) => void;
   clearChecked: () => void;
   importScannedInvoice: (result: ScannedInvoiceResult) => void;
   clonePreviousMonthList: () => void;
+  cloneSpecificMonthList: (monthId: string) => void;
+
+  // Getters & Métricas
   getCurrentTotal: () => number;
   getCheckedTotal: () => number;
   getCheckedCount: () => { checked: number; total: number };
+  getMonthById: (id: string) => MonthRecord | undefined;
+  getPurchasesByMonth: (monthId: string) => HistoricalPurchase[];
+  getMonthlyAverages: () => { average: number; highestMonth: MonthRecord; lowestMonth: MonthRecord };
 }
+
+// Histórico de 6 meses de Cesta Básica
+const MONTHS_DATA: MonthRecord[] = [
+  {
+    id: '2026-11',
+    label: 'Novembro / 2026',
+    shortLabel: 'Nov',
+    monthIndex: 11,
+    year: 2026,
+    totalAmount: 289.30,
+    status: 'active',
+    itemsCount: 8,
+    savingsVsPrevious: -23.10, // -7.4% mais barato que outubro
+    categoriesBreakdown: [
+      { name: 'Mercearia', amount: 128.50, percent: 44.4, color: '#059669' },
+      { name: 'Laticínios', amount: 58.68, percent: 20.3, color: '#0284C7' },
+      { name: 'Limpeza', amount: 51.06, percent: 17.6, color: '#7C3AED' },
+      { name: 'Matinais', amount: 38.76, percent: 13.4, color: '#D97706' },
+      { name: 'Hortifruti', amount: 12.30, percent: 4.3, color: '#10B981' },
+    ],
+  },
+  {
+    id: '2026-10',
+    label: 'Outubro / 2026',
+    shortLabel: 'Out',
+    monthIndex: 10,
+    year: 2026,
+    totalAmount: 312.40,
+    status: 'completed',
+    itemsCount: 8,
+    savingsVsPrevious: -24.80, // -7.3% vs setembro
+    categoriesBreakdown: [
+      { name: 'Mercearia', amount: 136.80, percent: 43.8, color: '#059669' },
+      { name: 'Laticínios', amount: 65.88, percent: 21.1, color: '#0284C7' },
+      { name: 'Limpeza', amount: 53.80, percent: 17.2, color: '#7C3AED' },
+      { name: 'Matinais', amount: 35.80, percent: 11.5, color: '#D97706' },
+      { name: 'Hortifruti', amount: 20.12, percent: 6.4, color: '#10B981' },
+    ],
+  },
+  {
+    id: '2026-09',
+    label: 'Setembro / 2026',
+    shortLabel: 'Set',
+    monthIndex: 9,
+    year: 2026,
+    totalAmount: 337.20,
+    status: 'completed',
+    itemsCount: 11,
+    savingsVsPrevious: 18.50, // +5.8% vs agosto (mês com inflação)
+    categoriesBreakdown: [
+      { name: 'Mercearia', amount: 148.20, percent: 44.0, color: '#059669' },
+      { name: 'Laticínios', amount: 68.40, percent: 20.3, color: '#0284C7' },
+      { name: 'Limpeza', amount: 62.10, percent: 18.4, color: '#7C3AED' },
+      { name: 'Matinais', amount: 38.50, percent: 11.4, color: '#D97706' },
+      { name: 'Hortifruti', amount: 20.00, percent: 5.9, color: '#10B981' },
+    ],
+  },
+  {
+    id: '2026-08',
+    label: 'Agosto / 2026',
+    shortLabel: 'Ago',
+    monthIndex: 8,
+    year: 2026,
+    totalAmount: 318.70,
+    status: 'completed',
+    itemsCount: 14,
+    savingsVsPrevious: -26.40,
+    categoriesBreakdown: [
+      { name: 'Mercearia', amount: 142.10, percent: 44.6, color: '#059669' },
+      { name: 'Laticínios', amount: 64.90, percent: 20.4, color: '#0284C7' },
+      { name: 'Limpeza', amount: 58.40, percent: 18.3, color: '#7C3AED' },
+      { name: 'Matinais', amount: 34.10, percent: 10.7, color: '#D97706' },
+      { name: 'Hortifruti', amount: 19.20, percent: 6.0, color: '#10B981' },
+    ],
+  },
+  {
+    id: '2026-07',
+    label: 'Julho / 2026',
+    shortLabel: 'Jul',
+    monthIndex: 7,
+    year: 2026,
+    totalAmount: 345.10,
+    status: 'completed',
+    itemsCount: 12,
+    savingsVsPrevious: 15.30,
+    categoriesBreakdown: [
+      { name: 'Mercearia', amount: 155.00, percent: 44.9, color: '#059669' },
+      { name: 'Laticínios', amount: 71.20, percent: 20.6, color: '#0284C7' },
+      { name: 'Limpeza', amount: 63.80, percent: 18.5, color: '#7C3AED' },
+      { name: 'Matinais', amount: 36.10, percent: 10.5, color: '#D97706' },
+      { name: 'Hortifruti', amount: 19.00, percent: 5.5, color: '#10B981' },
+    ],
+  },
+  {
+    id: '2026-06',
+    label: 'Junho / 2026',
+    shortLabel: 'Jun',
+    monthIndex: 6,
+    year: 2026,
+    totalAmount: 329.80,
+    status: 'completed',
+    itemsCount: 10,
+    savingsVsPrevious: 0,
+    categoriesBreakdown: [
+      { name: 'Mercearia', amount: 145.20, percent: 44.0, color: '#059669' },
+      { name: 'Laticínios', amount: 66.80, percent: 20.3, color: '#0284C7' },
+      { name: 'Limpeza', amount: 60.50, percent: 18.3, color: '#7C3AED' },
+      { name: 'Matinais', amount: 37.30, percent: 11.3, color: '#D97706' },
+      { name: 'Hortifruti', amount: 20.00, percent: 6.1, color: '#10B981' },
+    ],
+  },
+];
+
+// Compras e Cupons Fiscais Registrados com itens detalhados
+const PURCHASES_DATA: HistoricalPurchase[] = [
+  {
+    id: 'h-1',
+    monthId: '2026-10',
+    storeName: 'Supermercado Pão & Cia',
+    date: '28/10/2026',
+    total: 312.40,
+    itemsCount: 8,
+    origin: 'qr_nfce',
+    nfeAccessKey: '35261012345678000190650010000001231000001234',
+    savingsComparedToPrevious: -24.80,
+    items: [
+      { id: 'p1-1', name: 'Arroz Tipo 1 Camil 5kg', quantity: 1, unit: 'UN', unitPrice: 32.50, totalPrice: 32.50, category: 'Mercearia', barcode: '7896006711124', previousPrice: 33.90 },
+      { id: 'p1-2', name: 'Feijão Carioca Kicaldo 1kg', quantity: 2, unit: 'UN', unitPrice: 7.50, totalPrice: 15.00, category: 'Mercearia', barcode: '7896006722235', previousPrice: 7.20 },
+      { id: 'p1-3', name: 'Leite Integral Piracanjuba 1L', quantity: 12, unit: 'UN', unitPrice: 5.49, totalPrice: 65.88, category: 'Laticínios', barcode: '7898215150015', previousPrice: 5.39 },
+      { id: 'p1-4', name: 'Azeite de Oliva Extra Virgem 500ml', quantity: 1, unit: 'UN', unitPrice: 36.90, totalPrice: 36.90, category: 'Mercearia', barcode: '7891234567890', previousPrice: 35.90 },
+      { id: 'p1-5', name: 'Café Torrado Pilão 500g', quantity: 2, unit: 'UN', unitPrice: 17.90, totalPrice: 35.80, category: 'Matinais', barcode: '7891000100012', previousPrice: 17.50 },
+      { id: 'p1-6', name: 'Sabão Líquido Omo 3L', quantity: 1, unit: 'UN', unitPrice: 39.90, totalPrice: 39.90, category: 'Limpeza', barcode: '7891030012345', previousPrice: 41.90 },
+      { id: 'p1-7', name: 'Detergente Ypê 500ml', quantity: 5, unit: 'UN', unitPrice: 2.78, totalPrice: 13.90, category: 'Limpeza', barcode: '7891022101015', previousPrice: 2.79 },
+      { id: 'p1-8', name: 'Banana Prata', quantity: 2.5, unit: 'KG', unitPrice: 8.04, totalPrice: 20.12, category: 'Hortifruti', previousPrice: 7.90 },
+    ],
+  },
+  {
+    id: 'h-2',
+    monthId: '2026-09',
+    storeName: 'Carrefour Hipermercado',
+    date: '27/09/2026',
+    total: 337.20,
+    itemsCount: 11,
+    origin: 'qr_nfce',
+    nfeAccessKey: '35260945612378900019650010000045611000004562',
+    savingsComparedToPrevious: 18.50,
+    items: [
+      { id: 'p2-1', name: 'Arroz Tipo 1 Camil 5kg', quantity: 1, unit: 'UN', unitPrice: 33.90, totalPrice: 33.90, category: 'Mercearia', barcode: '7896006711124' },
+      { id: 'p2-2', name: 'Feijão Carioca Kicaldo 1kg', quantity: 2, unit: 'UN', unitPrice: 7.20, totalPrice: 14.40, category: 'Mercearia', barcode: '7896006722235' },
+      { id: 'p2-3', name: 'Leite Integral Piracanjuba 1L', quantity: 12, unit: 'UN', unitPrice: 5.39, totalPrice: 64.68, category: 'Laticínios', barcode: '7898215150015' },
+      { id: 'p2-4', name: 'Azeite de Oliva Extra Virgem 500ml', quantity: 1, unit: 'UN', unitPrice: 35.90, totalPrice: 35.90, category: 'Mercearia', barcode: '7891234567890' },
+      { id: 'p2-5', name: 'Café Torrado Pilão 500g', quantity: 2, unit: 'UN', unitPrice: 17.50, totalPrice: 35.00, category: 'Matinais', barcode: '7891000100012' },
+      { id: 'p2-6', name: 'Sabão Líquido Omo 3L', quantity: 1, unit: 'UN', unitPrice: 41.90, totalPrice: 41.90, category: 'Limpeza', barcode: '7891030012345' },
+      { id: 'p2-7', name: 'Detergente Ypê 500ml', quantity: 4, unit: 'UN', unitPrice: 2.79, totalPrice: 11.16, category: 'Limpeza', barcode: '7891022101015' },
+      { id: 'p2-8', name: 'Banana Prata', quantity: 2.5, unit: 'KG', unitPrice: 8.00, totalPrice: 20.00, category: 'Hortifruti' },
+      { id: 'p2-9', name: 'Manteiga Extra Aviação 200g', quantity: 1, unit: 'UN', unitPrice: 14.90, totalPrice: 14.90, category: 'Laticínios' },
+      { id: 'p2-10', name: 'Macarrão Espaguete Barilla 500g', quantity: 3, unit: 'UN', unitPrice: 5.29, totalPrice: 15.87, category: 'Mercearia' },
+      { id: 'p2-11', name: 'Óleo de Soja Liza 900ml', quantity: 2, unit: 'UN', unitPrice: 7.49, totalPrice: 14.98, category: 'Mercearia' },
+    ],
+  },
+  {
+    id: 'h-3',
+    monthId: '2026-08',
+    storeName: 'Atacadão Assaí',
+    date: '29/08/2026',
+    total: 318.70,
+    itemsCount: 14,
+    origin: 'ocr_photo',
+    savingsComparedToPrevious: -26.40,
+    items: [
+      { id: 'p3-1', name: 'Arroz Tipo 1 Camil 5kg', quantity: 1, unit: 'UN', unitPrice: 32.90, totalPrice: 32.90, category: 'Mercearia' },
+      { id: 'p3-2', name: 'Feijão Carioca Kicaldo 1kg', quantity: 2, unit: 'UN', unitPrice: 6.99, totalPrice: 13.98, category: 'Mercearia' },
+      { id: 'p3-3', name: 'Leite Integral Piracanjuba 1L', quantity: 12, unit: 'UN', unitPrice: 5.19, totalPrice: 62.28, category: 'Laticínios' },
+      { id: 'p3-4', name: 'Azeite de Oliva Extra Virgem 500ml', quantity: 1, unit: 'UN', unitPrice: 34.90, totalPrice: 34.90, category: 'Mercearia' },
+      { id: 'p3-5', name: 'Café Torrado Pilão 500g', quantity: 2, unit: 'UN', unitPrice: 16.90, totalPrice: 33.80, category: 'Matinais' },
+      { id: 'p3-6', name: 'Sabão em Pó Omo 1.6kg', quantity: 1, unit: 'UN', unitPrice: 28.50, totalPrice: 28.50, category: 'Limpeza' },
+      { id: 'p3-7', name: 'Detergente Ypê 500ml', quantity: 6, unit: 'UN', unitPrice: 2.69, totalPrice: 16.14, category: 'Limpeza' },
+      { id: 'p3-8', name: 'Banana Prata', quantity: 2.5, unit: 'KG', unitPrice: 7.68, totalPrice: 19.20, category: 'Hortifruti' },
+    ],
+  },
+  {
+    id: 'h-4',
+    monthId: '2026-07',
+    storeName: 'Supermercado Pão & Cia',
+    date: '30/07/2026',
+    total: 345.10,
+    itemsCount: 12,
+    origin: 'qr_nfce',
+    nfeAccessKey: '35260799887766554433221100998877665544332211',
+    savingsComparedToPrevious: 15.30,
+    items: [
+      { id: 'p4-1', name: 'Arroz Tipo 1 Camil 5kg', quantity: 1, unit: 'UN', unitPrice: 33.50, totalPrice: 33.50, category: 'Mercearia' },
+      { id: 'p4-2', name: 'Leite Integral Piracanjuba 1L', quantity: 12, unit: 'UN', unitPrice: 4.99, totalPrice: 59.88, category: 'Laticínios' },
+      { id: 'p4-3', name: 'Azeite de Oliva Extra Virgem 500ml', quantity: 1, unit: 'UN', unitPrice: 34.90, totalPrice: 34.90, category: 'Mercearia' },
+      { id: 'p4-4', name: 'Café Torrado Pilão 500g', quantity: 2, unit: 'UN', unitPrice: 16.50, totalPrice: 33.00, category: 'Matinais' },
+    ],
+  },
+  {
+    id: 'h-5',
+    monthId: '2026-06',
+    storeName: 'Carrefour Hipermercado',
+    date: '28/06/2026',
+    total: 329.80,
+    itemsCount: 10,
+    origin: 'qr_nfce',
+    items: [
+      { id: 'p5-1', name: 'Arroz Tipo 1 Camil 5kg', quantity: 1, unit: 'UN', unitPrice: 31.90, totalPrice: 31.90, category: 'Mercearia' },
+      { id: 'p5-2', name: 'Leite Integral Piracanjuba 1L', quantity: 12, unit: 'UN', unitPrice: 4.69, totalPrice: 56.28, category: 'Laticínios' },
+      { id: 'p5-3', name: 'Azeite de Oliva Extra Virgem 500ml', quantity: 1, unit: 'UN', unitPrice: 32.90, totalPrice: 32.90, category: 'Mercearia' },
+      { id: 'p5-4', name: 'Café Torrado Pilão 500g', quantity: 2, unit: 'UN', unitPrice: 15.90, totalPrice: 31.80, category: 'Matinais' },
+    ],
+  },
+];
+
+// Curva Histórica de Preços dos Principais Produtos (Últimos 6 meses)
+const TRACKED_PRODUCTS_DATA: TrackedProductPrice[] = [
+  {
+    name: 'Leite Integral Piracanjuba 1L',
+    category: 'Laticínios',
+    unit: 'UN',
+    currentPrice: 4.89,
+    lowestPrice: 4.69,
+    highestPrice: 5.49,
+    priceTrendPercent: -10.9, // Caiu vs outubro
+    history: [
+      { monthId: '2026-06', monthLabel: 'Jun', price: 4.69 },
+      { monthId: '2026-07', monthLabel: 'Jul', price: 4.99 },
+      { monthId: '2026-08', monthLabel: 'Ago', price: 5.19 },
+      { monthId: '2026-09', monthLabel: 'Set', price: 5.39 },
+      { monthId: '2026-10', monthLabel: 'Out', price: 5.49 },
+      { monthId: '2026-11', monthLabel: 'Nov', price: 4.89 },
+    ],
+  },
+  {
+    name: 'Azeite de Oliva Extra Virgem 500ml',
+    category: 'Mercearia',
+    unit: 'UN',
+    currentPrice: 42.90,
+    lowestPrice: 32.90,
+    highestPrice: 42.90,
+    priceTrendPercent: 16.3, // Disparou em Novembro
+    history: [
+      { monthId: '2026-06', monthLabel: 'Jun', price: 32.90 },
+      { monthId: '2026-07', monthLabel: 'Jul', price: 34.90 },
+      { monthId: '2026-08', monthLabel: 'Ago', price: 34.90 },
+      { monthId: '2026-09', monthLabel: 'Set', price: 35.90 },
+      { monthId: '2026-10', monthLabel: 'Out', price: 36.90 },
+      { monthId: '2026-11', monthLabel: 'Nov', price: 42.90 },
+    ],
+  },
+  {
+    name: 'Arroz Tipo 1 Camil 5kg',
+    category: 'Mercearia',
+    unit: 'UN',
+    currentPrice: 29.90,
+    lowestPrice: 29.90,
+    highestPrice: 33.90,
+    priceTrendPercent: -8.0, // Caiu
+    history: [
+      { monthId: '2026-06', monthLabel: 'Jun', price: 31.90 },
+      { monthId: '2026-07', monthLabel: 'Jul', price: 33.50 },
+      { monthId: '2026-08', monthLabel: 'Ago', price: 32.90 },
+      { monthId: '2026-09', monthLabel: 'Set', price: 33.90 },
+      { monthId: '2026-10', monthLabel: 'Out', price: 32.50 },
+      { monthId: '2026-11', monthLabel: 'Nov', price: 29.90 },
+    ],
+  },
+  {
+    name: 'Café Torrado Pilão 500g',
+    category: 'Matinais',
+    unit: 'UN',
+    currentPrice: 19.38,
+    lowestPrice: 15.90,
+    highestPrice: 19.38,
+    priceTrendPercent: 8.3, // Subiu
+    history: [
+      { monthId: '2026-06', monthLabel: 'Jun', price: 15.90 },
+      { monthId: '2026-07', monthLabel: 'Jul', price: 16.50 },
+      { monthId: '2026-08', monthLabel: 'Ago', price: 16.90 },
+      { monthId: '2026-09', monthLabel: 'Set', price: 17.50 },
+      { monthId: '2026-10', monthLabel: 'Out', price: 17.90 },
+      { monthId: '2026-11', monthLabel: 'Nov', price: 19.38 },
+    ],
+  },
+  {
+    name: 'Feijão Carioca Kicaldo 1kg',
+    category: 'Mercearia',
+    unit: 'UN',
+    currentPrice: 7.90,
+    lowestPrice: 6.99,
+    highestPrice: 7.90,
+    priceTrendPercent: 5.3,
+    history: [
+      { monthId: '2026-06', monthLabel: 'Jun', price: 7.10 },
+      { monthId: '2026-07', monthLabel: 'Jul', price: 7.20 },
+      { monthId: '2026-08', monthLabel: 'Ago', price: 6.99 },
+      { monthId: '2026-09', monthLabel: 'Set', price: 7.20 },
+      { monthId: '2026-10', monthLabel: 'Out', price: 7.50 },
+      { monthId: '2026-11', monthLabel: 'Nov', price: 7.90 },
+    ],
+  },
+  {
+    name: 'Detergente Líquido Ypê 500ml',
+    category: 'Limpeza',
+    unit: 'UN',
+    currentPrice: 2.79,
+    lowestPrice: 2.69,
+    highestPrice: 2.79,
+    priceTrendPercent: 0,
+    history: [
+      { monthId: '2026-06', monthLabel: 'Jun', price: 2.69 },
+      { monthId: '2026-07', monthLabel: 'Jul', price: 2.69 },
+      { monthId: '2026-08', monthLabel: 'Ago', price: 2.69 },
+      { monthId: '2026-09', monthLabel: 'Set', price: 2.79 },
+      { monthId: '2026-10', monthLabel: 'Out', price: 2.79 },
+      { monthId: '2026-11', monthLabel: 'Nov', price: 2.79 },
+    ],
+  },
+];
 
 const INITIAL_ITEMS: ShoppingItemUI[] = [
   {
@@ -102,10 +506,25 @@ const INITIAL_ITEMS: ShoppingItemUI[] = [
 ];
 
 export const useShoppingStore = create<ShoppingState>((set, get) => ({
+  selectedMonthId: '2026-11',
+  setSelectedMonthId: (id) => set({ selectedMonthId: id }),
+
+  comparisonMonthAId: '2026-11',
+  comparisonMonthBId: '2026-10',
+  setComparisonMonths: (monthA, monthB) =>
+    set({ comparisonMonthAId: monthA, comparisonMonthBId: monthB }),
+
   items: INITIAL_ITEMS,
   activeMonth: 'Novembro / 2026',
   previousMonth: 'Outubro / 2026',
   previousMonthTotal: 312.40,
+
+  selectedPurchase: null,
+  setSelectedPurchase: (purchase) => set({ selectedPurchase: purchase }),
+
+  months: MONTHS_DATA,
+  purchases: PURCHASES_DATA,
+  trackedProducts: TRACKED_PRODUCTS_DATA,
 
   toggleCheck: (id: string) => {
     set((state) => ({
@@ -142,6 +561,28 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   },
 
   importScannedInvoice: (result: ScannedInvoiceResult) => {
+    const newPurchase: HistoricalPurchase = {
+      id: `purchase-${Date.now()}`,
+      monthId: get().selectedMonthId,
+      storeName: result.storeName,
+      date: result.date,
+      total: result.totalAmount,
+      itemsCount: result.items.length,
+      origin: result.origin,
+      nfeAccessKey: result.accessKey,
+      items: result.items.map((i) => ({
+        id: i.id || `item-${Math.random()}`,
+        name: i.name,
+        quantity: i.quantity,
+        unit: i.unit,
+        unitPrice: i.unitPrice,
+        totalPrice: i.totalPrice,
+        category: 'Nota Fiscal',
+        barcode: i.barcode,
+        previousPrice: i.previousPrice,
+      })),
+    };
+
     const convertedItems: ShoppingItemUI[] = result.items.map((scanned) => ({
       id: scanned.id || Date.now().toString() + Math.random(),
       name: scanned.name,
@@ -149,12 +590,13 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       unit: scanned.unit,
       price: scanned.unitPrice,
       previousPrice: scanned.previousPrice,
-      isChecked: true, // Já vem conferido da nota
+      isChecked: true,
       category: 'Nota Fiscal',
     }));
 
     set((state) => ({
       items: [...convertedItems, ...state.items],
+      purchases: [newPurchase, ...state.purchases],
     }));
   },
 
@@ -165,6 +607,29 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
         isChecked: false,
       })),
     }));
+  },
+
+  cloneSpecificMonthList: (monthId: string) => {
+    const foundPurchases = get().purchases.filter((p) => p.monthId === monthId);
+    if (foundPurchases.length > 0 && foundPurchases[0].items.length > 0) {
+      const clonedItems: ShoppingItemUI[] = foundPurchases[0].items.map((pi) => ({
+        id: `cloned-${Date.now()}-${pi.id}`,
+        name: pi.name,
+        quantity: pi.quantity,
+        unit: pi.unit,
+        price: pi.unitPrice,
+        previousPrice: pi.previousPrice || pi.unitPrice,
+        isChecked: false,
+        category: pi.category,
+      }));
+
+      set({
+        items: clonedItems,
+        selectedMonthId: '2026-11',
+      });
+    } else {
+      get().clonePreviousMonthList();
+    }
   },
 
   getCurrentTotal: () => {
@@ -182,5 +647,28 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     const checked = get().items.filter((i) => i.isChecked).length;
     return { checked, total };
   },
-}));
 
+  getMonthById: (id: string) => {
+    return get().months.find((m) => m.id === id);
+  },
+
+  getPurchasesByMonth: (monthId: string) => {
+    return get().purchases.filter((p) => p.monthId === monthId);
+  },
+
+  getMonthlyAverages: () => {
+    const months = get().months;
+    const total = months.reduce((acc, m) => acc + m.totalAmount, 0);
+    const average = total / months.length;
+
+    const sorted = [...months].sort((a, b) => a.totalAmount - b.totalAmount);
+    const lowestMonth = sorted[0];
+    const highestMonth = sorted[sorted.length - 1];
+
+    return {
+      average: Math.round(average * 100) / 100,
+      lowestMonth,
+      highestMonth,
+    };
+  },
+}));

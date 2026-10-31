@@ -7,38 +7,62 @@ import {
   Minus,
   Sparkles,
   ArrowRight,
+  Calendar,
 } from 'lucide-react-native';
 import { useShoppingStore } from '../../src/store/shoppingStore';
 import { MonthComparisonBanner } from '../../src/components/MonthComparisonBanner';
 import { formatCurrencyBRL } from '../../src/services/pricingService';
+import { triggerSelectionHaptic } from '../../src/utils/haptics';
 
 type FilterType = 'all' | 'cheaper' | 'expensive' | 'stable';
 
 export default function ComparisonScreen() {
   const {
     items,
-    activeMonth,
-    previousMonth,
-    previousMonthTotal,
+    months,
+    comparisonMonthAId,
+    comparisonMonthBId,
+    setComparisonMonths,
+    trackedProducts,
     getCurrentTotal,
   } = useShoppingStore();
 
   const [activeFilter, setActiveFilter] = useState<FilterType>('all');
-  const currentTotal = getCurrentTotal();
 
-  // Classifica os itens mês a mês
+  const monthA = months.find((m) => m.id === comparisonMonthAId) || months[0];
+  const monthB = months.find((m) => m.id === comparisonMonthBId) || months[1];
+
+  const totalA =
+    comparisonMonthAId === '2026-11' ? getCurrentTotal() : monthA.totalAmount;
+  const totalB = monthB.totalAmount;
+
   const analyzedItems = items.map((item) => {
-    const prev = item.previousPrice;
-    if (!prev || prev <= 0) {
+    const tracked = trackedProducts.find(
+      (tp) => tp.name.toLowerCase() === item.name.toLowerCase()
+    );
+
+    let priceInB = item.previousPrice;
+    if (tracked) {
+      const histInB = tracked.history.find(
+        (h) => h.monthId === comparisonMonthBId
+      );
+      if (histInB) {
+        priceInB = histInB.price;
+      }
+    }
+
+    if (!priceInB || priceInB <= 0) {
       return {
         ...item,
+        priceInB: undefined,
         status: 'new' as const,
         diff: 0,
         percent: 0,
       };
     }
-    const diff = item.price - prev;
-    const percent = (diff / prev) * 100;
+
+    const diff = item.price - priceInB;
+    const percent = (diff / priceInB) * 100;
     const roundedPercent = Math.round(percent * 10) / 10;
 
     let status: 'cheaper' | 'expensive' | 'stable' = 'stable';
@@ -47,6 +71,7 @@ export default function ComparisonScreen() {
 
     return {
       ...item,
+      priceInB,
       status,
       diff,
       percent: roundedPercent,
@@ -64,7 +89,6 @@ export default function ComparisonScreen() {
     return true;
   });
 
-  // Economia e custo extra em R$
   const totalSaved = cheaperItems.reduce(
     (acc, i) => acc + Math.abs(i.diff) * i.quantity,
     0
@@ -75,59 +99,224 @@ export default function ComparisonScreen() {
   );
 
   return (
-    <SafeAreaView className="flex-1 bg-slate-50" edges={['top', 'left', 'right']}>
+    <SafeAreaView
+      style={{ flex: 1, backgroundColor: '#F8FAFC' }}
+      edges={['top', 'left', 'right']}
+    >
       {/* Cabeçalho */}
-      <View className="px-5 pt-3 pb-3.5 border-b border-slate-200 bg-white">
-        <Text className="text-emerald-700 text-caption font-bold uppercase tracking-wider">
+      <View
+        style={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 14,
+          borderBottomWidth: 1,
+          borderBottomColor: '#E2E8F0',
+          backgroundColor: '#FFFFFF',
+        }}
+      >
+        <Text
+          style={{
+            color: '#047857',
+            fontSize: 12,
+            fontFamily: 'SpaceGrotesk_700Bold',
+            textTransform: 'uppercase',
+            letterSpacing: 0.8,
+          }}
+        >
           Inteligência de Preços
         </Text>
-        <Text className="text-slate-900 text-title-2 font-bold">
-          Comparativo Mês a Mês
+        <Text
+          style={{
+            color: '#0F172A',
+            fontSize: 22,
+            fontFamily: 'SpaceGrotesk_700Bold',
+          }}
+        >
+          Comparativo de Meses
         </Text>
       </View>
 
+      {/* Seletor Dinâmico de Qual Mês Comparar */}
+      <View
+        style={{
+          backgroundColor: '#FFFFFF',
+          paddingHorizontal: 20,
+          paddingVertical: 12,
+          borderBottomWidth: 1,
+          borderBottomColor: '#F1F5F9',
+        }}
+      >
+        <Text
+          style={{
+            color: '#64748B',
+            fontSize: 11,
+            fontFamily: 'SpaceGrotesk_600SemiBold',
+            textTransform: 'uppercase',
+            letterSpacing: 0.6,
+            marginBottom: 8,
+          }}
+        >
+          Comparando {monthA.shortLabel} contra:
+        </Text>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: 8 }}
+        >
+          {months
+            .filter((m) => m.id !== comparisonMonthAId)
+            .map((m) => {
+              const isSelected = m.id === comparisonMonthBId;
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setComparisonMonths(comparisonMonthAId, m.id);
+                  }}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 6,
+                    borderRadius: 999,
+                    borderWidth: 1,
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    backgroundColor: isSelected ? '#059669' : '#F1F5F9',
+                    borderColor: isSelected ? '#059669' : '#E2E8F0',
+                  }}
+                >
+                  <Calendar
+                    size={12}
+                    color={isSelected ? '#FFFFFF' : '#64748B'}
+                  />
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      marginLeft: 6,
+                      color: isSelected ? '#FFFFFF' : '#334155',
+                    }}
+                  >
+                    vs {m.label}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+        </ScrollView>
+      </View>
+
       <ScrollView
-        className="flex-1 px-5 pt-4"
+        style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
-        {/* Banner Geral do Carrinho */}
+        {/* Banner Geral do Carrinho Comparando os 2 Meses Escolhidos */}
         <MonthComparisonBanner
-          currentTotal={currentTotal}
-          previousTotal={previousMonthTotal}
-          currentMonthName={activeMonth}
-          previousMonthName={previousMonth}
+          currentTotal={totalA}
+          previousTotal={totalB}
+          currentMonthName={monthA.label}
+          previousMonthName={monthB.label}
         />
 
         {/* Cards Rápidos de Economia & Inflação */}
-        <View className="flex-row gap-3 mb-5">
-          <View className="flex-1 bg-white border border-emerald-200 rounded-2xl p-3.5 shadow-xs">
-            <View className="flex-row items-center mb-1">
+        <View style={{ flexDirection: 'row', gap: 12, marginBottom: 20 }}>
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#A7F3D0',
+              borderRadius: 16,
+              padding: 14,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginBottom: 4,
+              }}
+            >
               <TrendingDown size={16} color="#059669" />
-              <Text className="text-emerald-700 text-caption font-bold ml-1.5">
+              <Text
+                style={{
+                  color: '#047857',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 6,
+                }}
+              >
                 Economia Achada
               </Text>
             </View>
-            <Text className="text-slate-900 text-title-3 font-bold">
+            <Text
+              style={{
+                color: '#0F172A',
+                fontSize: 19,
+                fontFamily: 'SpaceGrotesk_700Bold',
+              }}
+            >
               {formatCurrencyBRL(totalSaved)}
             </Text>
-            <Text className="text-slate-500 text-caption mt-0.5">
-              {cheaperItems.length} itens mais baratos
+            <Text
+              style={{
+                color: '#64748B',
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_400Regular',
+                marginTop: 2,
+              }}
+            >
+              {cheaperItems.length} itens mais baratos vs {monthB.shortLabel}
             </Text>
           </View>
 
-          <View className="flex-1 bg-white border border-rose-200 rounded-2xl p-3.5 shadow-xs">
-            <View className="flex-row items-center mb-1">
+          <View
+            style={{
+              flex: 1,
+              backgroundColor: '#FFFFFF',
+              borderWidth: 1,
+              borderColor: '#FECDD3',
+              borderRadius: 16,
+              padding: 14,
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                marginBottom: 4,
+              }}
+            >
               <TrendingUp size={16} color="#DC2626" />
-              <Text className="text-rose-700 text-caption font-bold ml-1.5">
+              <Text
+                style={{
+                  color: '#BE123C',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 6,
+                }}
+              >
                 Subiram de Preço
               </Text>
             </View>
-            <Text className="text-slate-900 text-title-3 font-bold">
+            <Text
+              style={{
+                color: '#0F172A',
+                fontSize: 19,
+                fontFamily: 'SpaceGrotesk_700Bold',
+              }}
+            >
               {formatCurrencyBRL(totalExtraCost)}
             </Text>
-            <Text className="text-slate-500 text-caption mt-0.5">
-              {expensiveItems.length} itens inflacionados
+            <Text
+              style={{
+                color: '#64748B',
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_400Regular',
+                marginTop: 2,
+              }}
+            >
+              {expensiveItems.length} itens inflacionados vs {monthB.shortLabel}
             </Text>
           </View>
         </View>
@@ -136,21 +325,26 @@ export default function ComparisonScreen() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          className="mb-4"
+          style={{ marginBottom: 16 }}
           contentContainerStyle={{ gap: 8 }}
         >
           <TouchableOpacity
             onPress={() => setActiveFilter('all')}
-            className={`px-3.5 py-1.5 rounded-full border ${
-              activeFilter === 'all'
-                ? 'bg-brand-600 border-brand-600'
-                : 'bg-white border-slate-200'
-            }`}
+            style={{
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+              borderRadius: 999,
+              borderWidth: 1,
+              backgroundColor: activeFilter === 'all' ? '#059669' : '#FFFFFF',
+              borderColor: activeFilter === 'all' ? '#059669' : '#E2E8F0',
+            }}
           >
             <Text
-              className={`text-caption font-bold ${
-                activeFilter === 'all' ? 'text-white' : 'text-slate-700'
-              }`}
+              style={{
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                color: activeFilter === 'all' ? '#FFFFFF' : '#334155',
+              }}
             >
               Todos ({analyzedItems.length})
             </Text>
@@ -158,20 +352,29 @@ export default function ComparisonScreen() {
 
           <TouchableOpacity
             onPress={() => setActiveFilter('cheaper')}
-            className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
-              activeFilter === 'cheaper'
-                ? 'bg-emerald-600 border-emerald-600'
-                : 'bg-emerald-50 border-emerald-200'
-            }`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+              borderRadius: 999,
+              borderWidth: 1,
+              backgroundColor:
+                activeFilter === 'cheaper' ? '#059669' : '#ECFDF5',
+              borderColor: activeFilter === 'cheaper' ? '#059669' : '#A7F3D0',
+            }}
           >
             <TrendingDown
               size={14}
               color={activeFilter === 'cheaper' ? '#FFFFFF' : '#059669'}
             />
             <Text
-              className={`text-caption font-bold ml-1.5 ${
-                activeFilter === 'cheaper' ? 'text-white' : 'text-emerald-700'
-              }`}
+              style={{
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginLeft: 6,
+                color: activeFilter === 'cheaper' ? '#FFFFFF' : '#047857',
+              }}
             >
               Mais Baratos ({cheaperItems.length})
             </Text>
@@ -179,20 +382,29 @@ export default function ComparisonScreen() {
 
           <TouchableOpacity
             onPress={() => setActiveFilter('expensive')}
-            className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
-              activeFilter === 'expensive'
-                ? 'bg-rose-600 border-rose-600'
-                : 'bg-rose-50 border-rose-200'
-            }`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+              borderRadius: 999,
+              borderWidth: 1,
+              backgroundColor:
+                activeFilter === 'expensive' ? '#E11D48' : '#FFF1F2',
+              borderColor: activeFilter === 'expensive' ? '#E11D48' : '#FECDD3',
+            }}
           >
             <TrendingUp
               size={14}
               color={activeFilter === 'expensive' ? '#FFFFFF' : '#DC2626'}
             />
             <Text
-              className={`text-caption font-bold ml-1.5 ${
-                activeFilter === 'expensive' ? 'text-white' : 'text-rose-700'
-              }`}
+              style={{
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginLeft: 6,
+                color: activeFilter === 'expensive' ? '#FFFFFF' : '#BE123C',
+              }}
             >
               Subiram ({expensiveItems.length})
             </Text>
@@ -200,20 +412,29 @@ export default function ComparisonScreen() {
 
           <TouchableOpacity
             onPress={() => setActiveFilter('stable')}
-            className={`flex-row items-center px-3.5 py-1.5 rounded-full border ${
-              activeFilter === 'stable'
-                ? 'bg-slate-700 border-slate-700'
-                : 'bg-slate-100 border-slate-200'
-            }`}
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              paddingHorizontal: 14,
+              paddingVertical: 6,
+              borderRadius: 999,
+              borderWidth: 1,
+              backgroundColor:
+                activeFilter === 'stable' ? '#334155' : '#F1F5F9',
+              borderColor: activeFilter === 'stable' ? '#334155' : '#E2E8F0',
+            }}
           >
             <Minus
               size={14}
               color={activeFilter === 'stable' ? '#FFFFFF' : '#64748B'}
             />
             <Text
-              className={`text-caption font-bold ml-1.5 ${
-                activeFilter === 'stable' ? 'text-white' : 'text-slate-700'
-              }`}
+              style={{
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                marginLeft: 6,
+                color: activeFilter === 'stable' ? '#FFFFFF' : '#334155',
+              }}
             >
               Estáveis ({stableItems.length})
             </Text>
@@ -221,89 +442,234 @@ export default function ComparisonScreen() {
         </ScrollView>
 
         {/* Lista Detalhada Lado a Lado */}
-        <View className="gap-2.5">
+        <View style={{ gap: 10 }}>
           {filteredItems.map((item) => (
             <View
               key={item.id}
-              className="bg-white border border-slate-200 rounded-2xl p-4 shadow-2xs"
+              style={{
+                backgroundColor: '#FFFFFF',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                borderRadius: 16,
+                padding: 16,
+              }}
             >
-              <View className="flex-row items-start justify-between mb-2.5">
-                <View className="flex-1 mr-2">
-                  <Text className="text-slate-900 text-body font-bold">
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'flex-start',
+                  justifyContent: 'space-between',
+                  marginBottom: 10,
+                }}
+              >
+                <View style={{ flex: 1, marginRight: 8 }}>
+                  <Text
+                    style={{
+                      color: '#0F172A',
+                      fontSize: 16,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
                     {item.name}
                   </Text>
-                  <Text className="text-slate-500 text-caption font-medium">
-                    Qtd comprada: {item.quantity} {item.unit}
+                  <Text
+                    style={{
+                      color: '#64748B',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_500Medium',
+                    }}
+                  >
+                    Qtd: {item.quantity} {item.unit}
                   </Text>
                 </View>
 
                 {item.status === 'cheaper' && (
-                  <View className="bg-emerald-50 border border-emerald-200 px-2.5 py-0.5 rounded-full flex-row items-center">
+                  <View
+                    style={{
+                      backgroundColor: '#ECFDF5',
+                      borderWidth: 1,
+                      borderColor: '#A7F3D0',
+                      paddingHorizontal: 10,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                    }}
+                  >
                     <TrendingDown size={12} color="#059669" />
-                    <Text className="text-emerald-700 text-caption font-bold ml-1">
+                    <Text
+                      style={{
+                        color: '#047857',
+                        fontSize: 12,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginLeft: 4,
+                      }}
+                    >
                       {item.percent}%
                     </Text>
                   </View>
                 )}
 
                 {item.status === 'expensive' && (
-                  <View className="bg-rose-50 border border-rose-200 px-2.5 py-0.5 rounded-full flex-row items-center">
+                  <View
+                    style={{
+                      backgroundColor: '#FFF1F2',
+                      borderWidth: 1,
+                      borderColor: '#FECDD3',
+                      paddingHorizontal: 10,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                    }}
+                  >
                     <TrendingUp size={12} color="#DC2626" />
-                    <Text className="text-rose-700 text-caption font-bold ml-1">
+                    <Text
+                      style={{
+                        color: '#BE123C',
+                        fontSize: 12,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginLeft: 4,
+                      }}
+                    >
                       +{item.percent}%
                     </Text>
                   </View>
                 )}
 
                 {item.status === 'stable' && (
-                  <View className="bg-slate-100 border border-slate-200 px-2 py-0.5 rounded-full flex-row items-center">
+                  <View
+                    style={{
+                      backgroundColor: '#F1F5F9',
+                      borderWidth: 1,
+                      borderColor: '#E2E8F0',
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                    }}
+                  >
                     <Minus size={12} color="#64748B" />
-                    <Text className="text-slate-600 text-caption font-medium ml-1">
+                    <Text
+                      style={{
+                        color: '#475569',
+                        fontSize: 12,
+                        fontFamily: 'SpaceGrotesk_500Medium',
+                        marginLeft: 4,
+                      }}
+                    >
                       Estável
                     </Text>
                   </View>
                 )}
 
                 {item.status === 'new' && (
-                  <View className="bg-purple-50 border border-purple-200 px-2 py-0.5 rounded-full flex-row items-center">
+                  <View
+                    style={{
+                      backgroundColor: '#F3E8FF',
+                      borderWidth: 1,
+                      borderColor: '#E9D5FF',
+                      paddingHorizontal: 8,
+                      paddingVertical: 2,
+                      borderRadius: 999,
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                    }}
+                  >
                     <Sparkles size={12} color="#7C3AED" />
-                    <Text className="text-purple-700 text-caption font-semibold ml-1">
+                    <Text
+                      style={{
+                        color: '#6D28D9',
+                        fontSize: 12,
+                        fontFamily: 'SpaceGrotesk_600SemiBold',
+                        marginLeft: 4,
+                      }}
+                    >
                       Novo
                     </Text>
                   </View>
                 )}
               </View>
 
-              {/* Lado a Lado: Mês Passado vs Este Mês */}
-              <View className="flex-row items-center justify-between bg-slate-50 border border-slate-100 rounded-xl p-3">
+              {/* Lado a Lado: Mês B vs Mês A */}
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#F1F5F9',
+                  borderRadius: 12,
+                  padding: 12,
+                }}
+              >
                 <View>
-                  <Text className="text-slate-500 text-caption font-medium">Mês Anterior</Text>
-                  <Text className="text-slate-700 text-callout font-semibold">
-                    {item.previousPrice
-                      ? formatCurrencyBRL(item.previousPrice)
-                      : '—'}
+                  <Text
+                    style={{
+                      color: '#64748B',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_500Medium',
+                    }}
+                  >
+                    {monthB.shortLabel}
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#334155',
+                      fontSize: 15,
+                      fontFamily: 'SpaceGrotesk_600SemiBold',
+                    }}
+                  >
+                    {item.priceInB ? formatCurrencyBRL(item.priceInB) : '—'}
                   </Text>
                 </View>
 
                 <ArrowRight size={16} color="#94A3B8" />
 
                 <View>
-                  <Text className="text-slate-500 text-caption font-medium">Preço Atual</Text>
-                  <Text className="text-slate-900 text-callout font-bold">
+                  <Text
+                    style={{
+                      color: '#64748B',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_500Medium',
+                    }}
+                  >
+                    {monthA.shortLabel} (Atual)
+                  </Text>
+                  <Text
+                    style={{
+                      color: '#0F172A',
+                      fontSize: 15,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
                     {formatCurrencyBRL(item.price)}
                   </Text>
                 </View>
 
-                <View className="items-end">
-                  <Text className="text-slate-500 text-caption font-medium">Diferença</Text>
+                <View style={{ alignItems: 'flex-end' }}>
                   <Text
-                    className={`text-callout font-bold ${
-                      item.diff < 0
-                        ? 'text-emerald-600'
-                        : item.diff > 0
-                        ? 'text-rose-600'
-                        : 'text-slate-600'
-                    }`}
+                    style={{
+                      color: '#64748B',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_500Medium',
+                    }}
+                  >
+                    Impacto no Bolso
+                  </Text>
+                  <Text
+                    style={{
+                      fontSize: 15,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      color:
+                        item.diff < 0
+                          ? '#059669'
+                          : item.diff > 0
+                          ? '#E11D48'
+                          : '#475569',
+                    }}
                   >
                     {item.diff === 0
                       ? 'R$ 0,00'

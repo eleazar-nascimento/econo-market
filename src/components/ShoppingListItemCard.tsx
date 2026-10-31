@@ -40,48 +40,90 @@ export function ShoppingListItemCard({
     <TouchableOpacity
       activeOpacity={0.7}
       onPress={() => onPress?.(item.id)}
-      className={`flex-row items-center justify-between p-3.5 mb-2.5 rounded-2xl border transition-all ${
-        item.isChecked
-          ? 'bg-slate-50 border-slate-200 opacity-60'
-          : 'bg-white border-slate-200 shadow-sm'
-      }`}
+      style={{
+        flexDirection: 'row',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: 14,
+        marginBottom: 10,
+        borderRadius: 16,
+        borderWidth: 1,
+        backgroundColor: item.isChecked ? '#F8FAFC' : '#FFFFFF',
+        borderColor: '#E2E8F0',
+        opacity: item.isChecked ? 0.65 : 1,
+      }}
     >
-      <View className="flex-row items-center flex-1 mr-3">
-        {/* Checkbox Ergonômico de 44px para o polegar */}
+      <View
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          flex: 1,
+          marginRight: 12,
+        }}
+      >
+        {/* Checkbox Ergonômico */}
         <TouchableOpacity
           activeOpacity={0.6}
           onPress={handleToggle}
-          className={`w-7 h-7 rounded-xl items-center justify-center mr-3 border ${
-            item.isChecked
-              ? 'bg-brand-600 border-brand-600'
-              : 'bg-slate-100 border-slate-300'
-          }`}
+          style={{
+            width: 28,
+            height: 28,
+            borderRadius: 10,
+            alignItems: 'center',
+            justifyContent: 'center',
+            marginRight: 12,
+            borderWidth: 1,
+            backgroundColor: item.isChecked ? '#059669' : '#F1F5F9',
+            borderColor: item.isChecked ? '#059669' : '#CBD5E1',
+          }}
         >
           {item.isChecked && <Check size={16} color="#FFFFFF" strokeWidth={3} />}
         </TouchableOpacity>
 
         {/* Detalhes do Produto */}
-        <View className="flex-1">
-          <View className="flex-row items-center flex-wrap mb-1">
+        <View style={{ flex: 1 }}>
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              flexWrap: 'wrap',
+              marginBottom: 4,
+              gap: 6,
+            }}
+          >
             <Text
               numberOfLines={1}
-              className={`text-body font-bold mr-2 ${
-                item.isChecked
-                  ? 'text-slate-400 line-through'
-                  : 'text-slate-900'
-              }`}
+              style={{
+                fontSize: 15,
+                fontFamily: 'SpaceGrotesk_700Bold',
+                color: item.isChecked ? '#94A3B8' : '#0F172A',
+                textDecorationLine: item.isChecked ? 'line-through' : 'none',
+              }}
             >
               {item.name}
             </Text>
             <PriceBadge currentPrice={item.price} previousPrice={item.previousPrice} />
           </View>
 
-          <View className="flex-row items-center">
-            <Text className="text-slate-500 text-caption font-medium">
+          <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <Text
+              style={{
+                color: '#64748B',
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_500Medium',
+              }}
+            >
               {item.quantity} {item.unit} × {formatCurrencyBRL(item.price)}
             </Text>
             {item.previousPrice && (
-              <Text className="text-slate-400 text-caption ml-2">
+              <Text
+                style={{
+                  color: '#94A3B8',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_400Regular',
+                  marginLeft: 6,
+                }}
+              >
                 (mês ant: {formatCurrencyBRL(item.previousPrice)})
               </Text>
             )}
@@ -90,11 +132,13 @@ export function ShoppingListItemCard({
       </View>
 
       {/* Preço e Exclusão */}
-      <View className="items-end">
+      <View style={{ alignItems: 'flex-end' }}>
         <Text
-          className={`text-headline font-bold ${
-            item.isChecked ? 'text-slate-400' : 'text-slate-900'
-          }`}
+          style={{
+            fontSize: 17,
+            fontFamily: 'SpaceGrotesk_700Bold',
+            color: item.isChecked ? '#94A3B8' : '#0F172A',
+          }}
         >
           {formatCurrencyBRL(itemTotal)}
         </Text>
@@ -103,7 +147,7 @@ export function ShoppingListItemCard({
           <TouchableOpacity
             onPress={() => onDelete(item.id)}
             hitSlop={{ top: 12, bottom: 12, left: 12, right: 12 }}
-            className="mt-1"
+            style={{ marginTop: 4 }}
           >
             <Trash2 size={15} color="#94A3B8" />
           </TouchableOpacity>
