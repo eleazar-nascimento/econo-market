@@ -136,17 +136,20 @@ Durante a geração de APK/AAB no Android com **Expo SDK 58 (Gradle 9.4.1 / Andr
 2. A partir do **AGP 8.0+ e Gradle 9.x** (padrão no Expo SDK 58), a Google **desativou a geração de `BuildConfig` por padrão em bibliotecas** (`buildFeatures.buildConfig = false`) para acelerar o tempo de compilação. Além disso, a flag global legada `android.defaults.buildfeatures.buildconfig=true` foi removida no AGP 9.0 / Gradle 9.4.
 3. O pacote `@nozbe/watermelondb@0.27.1` não declara `buildFeatures { buildConfig true }` no seu arquivo `native/android/build.gradle`, mas suas classes Java (`WMDatabaseDriver.java` na linha 63 e `WMDatabaseBridge.java` nas linhas 257 e 276) tentam ler `if (BuildConfig.DEBUG)`.
 
-### Solução Definitiva Implementada no Projeto (Dupla Camada)
-Para garantir que o erro nunca ocorra nem localmente nem nos servidores remotos do **EAS Build**, implementamos duas camadas automáticas:
+### Solução Definitiva Implementada no Projeto (Dupla Camada sem `afterEvaluate`)
+> [!WARNING]
+> **Armadilha do Gradle 9.4 (Expo SDK 58):** Não adicione blocos `subprojects { afterEvaluate { ... } }` no final do `android/build.gradle` via `withProjectBuildGradle`. No Gradle 9.4, os subprojetos já foram avaliados nesse estágio do ciclo de vida e o build falha com:
+> `Cannot run Project.afterEvaluate(Closure) when the project is already evaluated.`
+
+Para garantir que o erro nunca ocorra nem localmente nem nos servidores remotos do **EAS Build**, implementamos duas camadas automáticas que atuam **diretamente nos arquivos `.java`** sem tocar no ciclo de avaliação do Gradle:
 
 1. **Script de `postinstall` ([`scripts/patch-watermelondb-android.mjs`](file:///Volumes/crucial-x9/ideias/econo-market/scripts/patch-watermelondb-android.mjs))**:
    - Roda automaticamente após qualquer `npm install` (tanto localmente quanto nos workers do EAS Build).
-   - Injeta `buildFeatures { buildConfig true }` dentro do bloco `android { ... }` em `node_modules/@nozbe/watermelondb/native/android/build.gradle`.
-   - Substitui as verificações de log de debug `if (BuildConfig.DEBUG)` em `WMDatabaseDriver.java` e `WMDatabaseBridge.java` por `if (false)`, eliminando completamente a dependência do símbolo `BuildConfig` na compilação Java.
+   - Substitui as 3 únicas verificações `if (BuildConfig.DEBUG)` em `WMDatabaseDriver.java` e `WMDatabaseBridge.java` por `if (false)`, eliminando completamente a dependência do símbolo `BuildConfig` na compilação Java sem modificar nenhum `build.gradle`.
 2. **Expo Config Plugin ([`plugins/withWatermelonDBAndroidFix.js`](file:///Volumes/crucial-x9/ideias/econo-market/plugins/withWatermelonDBAndroidFix.js))**:
    - Registrado em [`app.json`](file:///Volumes/crucial-x9/ideias/econo-market/app.json).
-   - Durante a fase de `expo prebuild` no EAS Build, aplica o patch e injeta um bloco `subprojects` no `android/build.gradle` raiz habilitando `subproject.android.buildFeatures.buildConfig = true` para `:nozbe_watermelondb`.
+   - Usa `withDangerousMod` na fase de `expo prebuild` no EAS Build para garantir que `WMDatabaseDriver.java` e `WMDatabaseBridge.java` estejam com o patch aplicado antes do Gradle iniciar.
 3. **Teste Guardrail na Pipeline ([`tests/uiIntegrity.test.ts`](file:///Volumes/crucial-x9/ideias/econo-market/tests/uiIntegrity.test.ts))**:
-   - Verifica em toda execução do `npm run verify` que o plugin está ativo no `app.json` e que o `WMDatabaseDriver.java` está devidamente corrigido.
+   - Verifica em toda execução do `npm run verify` que o plugin está ativo no `app.json`, que não há `afterEvaluate` injetado e que o `WMDatabaseDriver.java` está devidamente corrigido.
 
 

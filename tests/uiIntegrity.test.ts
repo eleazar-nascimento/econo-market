@@ -95,7 +95,7 @@ describe('UI & Arquitetura Mobile - Guardrails React 19.3 + Expo 58', () => {
     }
   });
 
-  it('o patch Android do WatermelonDB (BuildConfig AGP 8+/Gradle 9) deve estar ativo no app.json e node_modules', () => {
+  it('o patch Android do WatermelonDB (BuildConfig AGP 8+/Gradle 9) deve estar ativo sem usar afterEvaluate', () => {
     const appJsonPath = path.join(PROJECT_ROOT, 'app.json');
     const appJson = fs.readFileSync(appJsonPath, 'utf-8');
     assert.ok(
@@ -103,17 +103,15 @@ describe('UI & Arquitetura Mobile - Guardrails React 19.3 + Expo 58', () => {
       'O plugin ./plugins/withWatermelonDBAndroidFix deve estar registrado em app.json'
     );
 
-    const wmdbBuildGradle = path.join(
-      PROJECT_ROOT,
-      'node_modules/@nozbe/watermelondb/native/android/build.gradle'
+    const pluginContent = fs.readFileSync(
+      path.join(PROJECT_ROOT, 'plugins/withWatermelonDBAndroidFix.js'),
+      'utf-8'
     );
-    if (fs.existsSync(wmdbBuildGradle)) {
-      const gradleContent = fs.readFileSync(wmdbBuildGradle, 'utf-8');
-      assert.ok(
-        gradleContent.includes('buildConfig true'),
-        'build.gradle do WatermelonDB deve ter buildFeatures { buildConfig true }'
-      );
-    }
+    assert.equal(
+      pluginContent.includes('subprojects {'),
+      false,
+      'O plugin não deve injetar subprojects { afterEvaluate } no Gradle 9.4'
+    );
 
     const driverJava = path.join(
       PROJECT_ROOT,
