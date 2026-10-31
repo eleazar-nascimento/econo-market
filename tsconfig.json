@@ -3,6 +3,8 @@
   "compilerOptions": {
     "strict": true,
     "experimentalDecorators": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
     "paths": {
       "@/*": ["./src/*"]
     }

@@ -7,7 +7,10 @@
     "android": "TMPDIR=/tmp expo start --android",
     "ios": "TMPDIR=/tmp expo start --ios",
     "web": "TMPDIR=/tmp expo start --web",
-    "lint": "expo lint"
+    "lint": "expo lint",
+    "typecheck": "tsc --noEmit",
+    "test": "node --experimental-strip-types --no-warnings --test tests/*.test.ts",
+    "verify": "node scripts/verify-pipeline.mjs"
   },
   "dependencies": {
     "@expo-google-fonts/space-grotesk": "^0.2.3",

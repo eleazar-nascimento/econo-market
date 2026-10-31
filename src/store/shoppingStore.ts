@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import { ShoppingItemUI } from '../components/ShoppingListItemCard';
-import { ScannedInvoiceResult } from '../services/nfceParser';
+import type { ShoppingItemUI } from '../components/ShoppingListItemCard';
+import type { ScannedInvoiceResult } from '../services/nfceParser';
 
 export interface MonthRecord {
   id: string; // '2026-11'
