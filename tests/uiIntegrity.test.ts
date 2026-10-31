@@ -94,4 +94,38 @@ describe('UI & Arquitetura Mobile - Guardrails React 19.3 + Expo 58', () => {
       );
     }
   });
+
+  it('o patch Android do WatermelonDB (BuildConfig AGP 8+/Gradle 9) deve estar ativo no app.json e node_modules', () => {
+    const appJsonPath = path.join(PROJECT_ROOT, 'app.json');
+    const appJson = fs.readFileSync(appJsonPath, 'utf-8');
+    assert.ok(
+      appJson.includes('./plugins/withWatermelonDBAndroidFix'),
+      'O plugin ./plugins/withWatermelonDBAndroidFix deve estar registrado em app.json'
+    );
+
+    const wmdbBuildGradle = path.join(
+      PROJECT_ROOT,
+      'node_modules/@nozbe/watermelondb/native/android/build.gradle'
+    );
+    if (fs.existsSync(wmdbBuildGradle)) {
+      const gradleContent = fs.readFileSync(wmdbBuildGradle, 'utf-8');
+      assert.ok(
+        gradleContent.includes('buildConfig true'),
+        'build.gradle do WatermelonDB deve ter buildFeatures { buildConfig true }'
+      );
+    }
+
+    const driverJava = path.join(
+      PROJECT_ROOT,
+      'node_modules/@nozbe/watermelondb/native/android/src/main/java/com/nozbe/watermelondb/WMDatabaseDriver.java'
+    );
+    if (fs.existsSync(driverJava)) {
+      const javaContent = fs.readFileSync(driverJava, 'utf-8');
+      assert.equal(
+        javaContent.includes('BuildConfig.DEBUG'),
+        false,
+        'WMDatabaseDriver.java não deve conter referência crua a BuildConfig.DEBUG'
+      );
+    }
+  });
 });

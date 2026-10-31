@@ -110,3 +110,43 @@ async function syncWithBackend() {
 
 Isso garante que, quando adicionarmos autenticação (ex: Supabase, Firebase ou backend próprio), o app já estará 100% compatível sem necessidade de refatorar as telas ou os modelos.
 
+---
+
+## 3. Troubleshooting de Build Android: Erro `cannot find symbol variable BuildConfig` no WatermelonDB
+
+### Sintoma no EAS Build / Gradle (`:nozbe_watermelondb:compileReleaseJavaWithJavac FAILED`)
+Durante a geração de APK/AAB no Android com **Expo SDK 58 (Gradle 9.4.1 / Android Gradle Plugin 8.x+ / 9.x)**, o build nativo falha com o seguinte erro:
+
+```text
+> Task :nozbe_watermelondb:compileReleaseJavaWithJavac FAILED
+.../node_modules/@nozbe/watermelondb/native/android/src/main/java/com/nozbe/watermelondb/WMDatabaseDriver.java:63: error: cannot find symbol
+        if (BuildConfig.DEBUG) {
+            ^
+  symbol:   variable BuildConfig
+  location: class WMDatabaseDriver
+.../node_modules/@nozbe/watermelondb/native/android/src/main/java/com/nozbe/watermelondb/WMDatabaseBridge.java:257: error: cannot find symbol
+        if (BuildConfig.DEBUG) {
+            ^
+  symbol:   variable BuildConfig
+  location: class WMDatabaseBridge
+```
+
+### Por que esse erro acontece? (Causa Raiz)
+1. Até o **Android Gradle Plugin (AGP) 7.x**, o Gradle gerava automaticamente a classe `BuildConfig.java` para todos os módulos de biblioteca Android (`com.android.library`) instalados no `node_modules`.
+2. A partir do **AGP 8.0+ e Gradle 9.x** (padrão no Expo SDK 58), a Google **desativou a geração de `BuildConfig` por padrão em bibliotecas** (`buildFeatures.buildConfig = false`) para acelerar o tempo de compilação. Além disso, a flag global legada `android.defaults.buildfeatures.buildconfig=true` foi removida no AGP 9.0 / Gradle 9.4.
+3. O pacote `@nozbe/watermelondb@0.27.1` não declara `buildFeatures { buildConfig true }` no seu arquivo `native/android/build.gradle`, mas suas classes Java (`WMDatabaseDriver.java` na linha 63 e `WMDatabaseBridge.java` nas linhas 257 e 276) tentam ler `if (BuildConfig.DEBUG)`.
+
+### Solução Definitiva Implementada no Projeto (Dupla Camada)
+Para garantir que o erro nunca ocorra nem localmente nem nos servidores remotos do **EAS Build**, implementamos duas camadas automáticas:
+
+1. **Script de `postinstall` ([`scripts/patch-watermelondb-android.mjs`](file:///Volumes/crucial-x9/ideias/econo-market/scripts/patch-watermelondb-android.mjs))**:
+   - Roda automaticamente após qualquer `npm install` (tanto localmente quanto nos workers do EAS Build).
+   - Injeta `buildFeatures { buildConfig true }` dentro do bloco `android { ... }` em `node_modules/@nozbe/watermelondb/native/android/build.gradle`.
+   - Substitui as verificações de log de debug `if (BuildConfig.DEBUG)` em `WMDatabaseDriver.java` e `WMDatabaseBridge.java` por `if (false)`, eliminando completamente a dependência do símbolo `BuildConfig` na compilação Java.
+2. **Expo Config Plugin ([`plugins/withWatermelonDBAndroidFix.js`](file:///Volumes/crucial-x9/ideias/econo-market/plugins/withWatermelonDBAndroidFix.js))**:
+   - Registrado em [`app.json`](file:///Volumes/crucial-x9/ideias/econo-market/app.json).
+   - Durante a fase de `expo prebuild` no EAS Build, aplica o patch e injeta um bloco `subprojects` no `android/build.gradle` raiz habilitando `subproject.android.buildFeatures.buildConfig = true` para `:nozbe_watermelondb`.
+3. **Teste Guardrail na Pipeline ([`tests/uiIntegrity.test.ts`](file:///Volumes/crucial-x9/ideias/econo-market/tests/uiIntegrity.test.ts))**:
+   - Verifica em toda execução do `npm run verify` que o plugin está ativo no `app.json` e que o `WMDatabaseDriver.java` está devidamente corrigido.
+
+

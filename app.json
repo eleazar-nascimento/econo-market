@@ -24,9 +24,11 @@
         "foregroundImage": "./assets/icon.png"
       },
       "permissions": [
-        "CAMERA",
-        "READ_EXTERNAL_STORAGE",
-        "WRITE_EXTERNAL_STORAGE"
+        "android.permission.CAMERA",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE",
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO"
       ]
     },
     "web": {
@@ -36,6 +38,7 @@
     "plugins": [
       "expo-router",
       "expo-font",
+      "./plugins/withWatermelonDBAndroidFix",
       [
         "expo-camera",
         {
@@ -51,7 +54,16 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "extra": {
+      "router": {
+        "asyncRoutes": {
+          "web": true
+        }
+      },
+      "eas": {
+        "projectId": "c3a94c2c-797c-44f5-a424-0afa36f76430"
+      }
     }
   }
 }
-
