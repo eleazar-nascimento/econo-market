@@ -1,0 +1,26 @@
+appId: com.economarket.app
+---
+- launchApp
+- assertVisible: "Novembro / 2026"
+- assertVisible: "Itens no Carrinho"
+
+# Testa navegação pelo carrossel de meses históricos na lista
+- tapOn: "Out"
+- assertVisible: "Compra de Outubro / 2026"
+- assertVisible: "Finalizada"
+
+# Volta para o mês atual (Novembro)
+- tapOn: "Nov (Atual)"
+- assertVisible: "Lista Ativa"
+
+# Abre modal de adicionar novo produto
+- tapOn:
+    id: "btn-open-add-modal"
+- assertVisible: "Novo Produto na Lista"
+- tapOn: "Ex: Leite Desnatado 1L"
+- inputText: "Iogurte Natural 170g"
+- tapOn: "0,00"
+- inputText: "3,49"
+- tapOn: "Adicionar à Lista"
+- assertVisible: "Iogurte Natural 170g"
+

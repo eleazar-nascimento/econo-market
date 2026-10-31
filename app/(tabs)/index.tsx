@@ -143,6 +143,7 @@ export default function ShoppingListScreen() {
           {isCurrentActiveMonth ? (
             <>
               <TouchableOpacity
+                testID="btn-repeat-month"
                 activeOpacity={0.7}
                 onPress={clonePreviousMonthList}
                 style={{
@@ -170,6 +171,7 @@ export default function ShoppingListScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="btn-open-add-modal"
                 activeOpacity={0.8}
                 onPress={() => setIsAddModalOpen(true)}
                 style={{

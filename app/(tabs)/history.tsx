@@ -159,6 +159,7 @@ export default function HistoryScreen() {
           }}
         >
           <TouchableOpacity
+            testID="tab-dashboard"
             activeOpacity={0.7}
             onPress={() => setActiveTab('dashboard')}
             style={{
@@ -188,6 +189,7 @@ export default function HistoryScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            testID="tab-receipts"
             activeOpacity={0.7}
             onPress={() => setActiveTab('receipts')}
             style={{
@@ -899,6 +901,7 @@ export default function HistoryScreen() {
                 filteredPurchases.map((entry) => (
                   <TouchableOpacity
                     key={entry.id}
+                    testID={`receipt-card-${entry.id}`}
                     activeOpacity={0.7}
                     onPress={() => handleOpenPurchase(entry)}
                     style={{

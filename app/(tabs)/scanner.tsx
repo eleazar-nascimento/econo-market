@@ -164,6 +164,7 @@ export default function ScannerScreen() {
           }}
         >
           <TouchableOpacity
+            testID="mode-qr"
             onPress={() => setActiveMode('qr')}
             style={{
               flex: 1,
@@ -192,6 +193,7 @@ export default function ScannerScreen() {
           </TouchableOpacity>
 
           <TouchableOpacity
+            testID="mode-photo"
             onPress={() => setActiveMode('photo')}
             style={{
               flex: 1,

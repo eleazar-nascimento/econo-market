@@ -13,7 +13,7 @@ const steps = [
     cwd: ROOT_DIR,
   },
   {
-    name: '2/4 🧪 Testes Unitários, Store Multi-Meses & Guardrails de UI (21 testes)',
+    name: '2/4 🧪 Testes Unitários, Jornadas E2E & Guardrails de UI (25 testes)',
     cmd: 'node --experimental-strip-types --no-warnings --test tests/*.test.ts',
     cwd: ROOT_DIR,
   },

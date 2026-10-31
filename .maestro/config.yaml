@@ -1,0 +1,11 @@
+appId: com.economarket.app
+name: EconoMarket Mobile E2E Suite
+tags:
+  - e2e
+  - mobile
+flows:
+  - 01-lista-e-carrinho.yaml
+  - 02-comparativo-entre-meses.yaml
+  - 03-scanner-nfce-sefaz.yaml
+  - 04-dashboard-e-comprovantes.yaml
+

@@ -1,0 +1,17 @@
+appId: com.economarket.app
+---
+- launchApp
+- tapOn: "Comparativo"
+- assertVisible: "Comparativo de Meses"
+- assertVisible: "Economia Achada"
+- assertVisible: "Subiram de Preço"
+
+# Troca dinamicamente o mês de referência do comparativo
+- tapOn: "vs Setembro / 2026"
+- assertVisible: "Set"
+
+# Filtra apenas pelos itens mais baratos
+- tapOn:
+    text: "Mais Baratos.*"
+- assertVisible: "Arroz Camil Tipo 1 5kg"
+

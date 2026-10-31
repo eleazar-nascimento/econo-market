@@ -1,0 +1,21 @@
+appId: com.economarket.app
+---
+- launchApp
+- tapOn: "Histórico"
+- assertVisible: "Evolução & Histórico"
+- assertVisible: "Evolução dos Últimos 6 Meses"
+- assertVisible: "Raio-X de Preço por Produto"
+
+# Alterna para a aba de Comprovantes
+- tapOn:
+    id: "tab-receipts"
+- assertVisible: "Supermercado Pão & Cia"
+- assertVisible: "Carrefour Hipermercado"
+
+# Abre o Modal de Detalhes de um Comprovante
+- tapOn:
+    id: "receipt-card-h-1"
+- assertVisible: "Detalhes da Compra"
+- assertVisible: "Total do Cupom"
+- assertVisible: "Clonar esta Cesta para a Lista Atual"
+

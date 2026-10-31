@@ -1,0 +1,22 @@
+appId: com.economarket.app
+---
+- launchApp
+- tapOn: "Escanear"
+- assertVisible: "Escanear Nota Fiscal"
+
+# Alterna entre Modo Foto IA (Gemini) e QR Code NFC-e (SEFAZ)
+- tapOn:
+    id: "mode-photo"
+- assertVisible: "Fotografe o cupom por inteiro"
+- tapOn:
+    id: "mode-qr"
+- assertVisible: "Aponte para o QR Code da nota fiscal"
+
+# Simula leitura de NFC-e e revisa itens extraídos
+- tapOn: "Simular Leitura de NFC-e"
+- assertVisible: "Conferência da Nota"
+- assertVisible: "Supermercado Pão & Cia"
+- tapOn: "Salvar Compra e Atualizar Preços"
+- tapOn: "Ver Minha Lista"
+- assertVisible: "Novembro / 2026"
+
