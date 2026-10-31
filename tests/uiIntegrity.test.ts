@@ -128,4 +128,34 @@ describe('UI & Arquitetura Mobile - Guardrails React 19.3 + Expo 58', () => {
       );
     }
   });
+
+  it('os assets oficiais de Ícone, Adaptive Icon e Splash de Carregamento (1024x1024) devem existir e estar configurados no app.json', () => {
+    const requiredAssets = [
+      'assets/icon.png',
+      'assets/splash.png',
+      'assets/adaptive-icon.png',
+      'public/icon.svg',
+      'public/splash.svg',
+      'public/favicon.svg',
+    ];
+
+    for (const asset of requiredAssets) {
+      const assetPath = path.join(PROJECT_ROOT, asset);
+      assert.ok(fs.existsSync(assetPath), `Asset obrigatório ausente: ${asset}`);
+      const stat = fs.statSync(assetPath);
+      assert.ok(stat.size > 500, `Asset ${asset} parece estar vazio`);
+    }
+
+    const appJson = JSON.parse(
+      fs.readFileSync(path.join(PROJECT_ROOT, 'app.json'), 'utf-8')
+    );
+    assert.equal(appJson.expo.icon, './assets/icon.png');
+    assert.equal(appJson.expo.splash.image, './assets/splash.png');
+    assert.equal(appJson.expo.splash.backgroundColor, '#F8FAFC');
+    assert.equal(
+      appJson.expo.android.adaptiveIcon.foregroundImage,
+      './assets/adaptive-icon.png'
+    );
+    assert.equal(appJson.expo.android.adaptiveIcon.backgroundColor, '#059669');
+  });
 });

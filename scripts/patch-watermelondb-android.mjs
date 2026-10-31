@@ -14,8 +14,11 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const ROOT_DIR = path.resolve(import.meta.dirname, '..');
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const ROOT_DIR = path.resolve(__dirname, '..');
 const WMDB_ANDROID_DIR = path.join(
   ROOT_DIR,
   'node_modules/@nozbe/watermelondb/native/android'
