@@ -62,7 +62,9 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
     // 4. No caixa, abre a aba "Escanear" e lê o QR Code da NFC-e (SEFAZ)
     const qrUrl =
       'https://www.fazenda.sp.gov.br/nfce/qrcode?p=35261198765432000199650010000007771000007778|2|1|1|XYZ';
-    const scannedResult = await parseNfceQrCode(qrUrl);
+    const scannedResult = await parseNfceQrCode(qrUrl, {
+      allowDemoFallback: true,
+    });
 
     assert.equal(
       scannedResult.accessKey,
@@ -165,7 +167,15 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
       },
       {
         file: 'app/(tabs)/scanner.tsx',
-        testIds: ['mode-qr', 'mode-photo'],
+        testIds: [
+          'mode-qr',
+          'mode-photo',
+          'btn-enable-camera',
+          'btn-open-api-key-modal',
+          'btn-simulate-nfce',
+          'btn-capture-photo',
+          'btn-pick-gallery',
+        ],
       },
       {
         file: 'app/(tabs)/history.tsx',

@@ -13,6 +13,7 @@ import {
   Trash2,
   Store,
   Calendar,
+  Barcode,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useShoppingStore } from '../src/store/shoppingStore';
@@ -77,9 +78,9 @@ export default function ScanReviewScreen() {
       {/* Barra Superior */}
       <View
         style={{
-          paddingHorizontal: 20,
-          paddingTop: 12,
-          paddingBottom: 14,
+          paddingHorizontal: 16,
+          paddingTop: 10,
+          paddingBottom: 12,
           flexDirection: 'row',
           alignItems: 'center',
           justifyContent: 'space-between',
@@ -91,8 +92,8 @@ export default function ScanReviewScreen() {
         <TouchableOpacity
           onPress={() => router.back()}
           style={{
-            width: 40,
-            height: 40,
+            width: 38,
+            height: 38,
             borderRadius: 12,
             backgroundColor: '#F1F5F9',
             alignItems: 'center',
@@ -105,20 +106,22 @@ export default function ScanReviewScreen() {
         </TouchableOpacity>
 
         <Text
+          numberOfLines={1}
+          adjustsFontSizeToFit
           style={{
             color: '#0F172A',
-            fontSize: 19,
+            fontSize: 18,
             fontFamily: 'SpaceGrotesk_700Bold',
           }}
         >
           Conferência da Nota
         </Text>
 
-        <View style={{ width: 40 }} />
+        <View style={{ width: 38 }} />
       </View>
 
       <ScrollView
-        style={{ flex: 1, paddingHorizontal: 20, paddingTop: 16 }}
+        style={{ flex: 1, paddingHorizontal: 16, paddingTop: 14 }}
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 110 }}
       >
@@ -138,17 +141,21 @@ export default function ScanReviewScreen() {
               flexDirection: 'row',
               alignItems: 'center',
               justifyContent: 'space-between',
+              flexWrap: 'wrap',
+              gap: 8,
               marginBottom: 8,
             }}
           >
-            <View style={{ flexDirection: 'row', alignItems: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
               <Store size={18} color="#059669" />
               <Text
+                numberOfLines={2}
                 style={{
                   color: '#0F172A',
-                  fontSize: 17,
+                  fontSize: 16,
                   fontFamily: 'SpaceGrotesk_700Bold',
                   marginLeft: 8,
+                  flex: 1,
                 }}
               >
                 {storeName}
@@ -164,19 +171,53 @@ export default function ScanReviewScreen() {
                 borderRadius: 999,
               }}
             >
-              <Calendar size={13} color="#64748B" />
+              <Calendar size={12} color="#64748B" />
               <Text
                 style={{
                   color: '#475569',
-                  fontSize: 12,
+                  fontSize: 11,
                   fontFamily: 'SpaceGrotesk_600SemiBold',
-                  marginLeft: 6,
+                  marginLeft: 5,
                 }}
               >
                 {date}
               </Text>
             </View>
           </View>
+
+          {initialData.accessKey && (
+            <View
+              style={{
+                backgroundColor: '#F8FAFC',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+                borderRadius: 10,
+                paddingHorizontal: 10,
+                paddingVertical: 6,
+                marginTop: 4,
+                marginBottom: 4,
+                flexDirection: 'row',
+                alignItems: 'center',
+              }}
+            >
+              <Barcode size={14} color="#64748B" />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: '#475569',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_500Medium',
+                  marginLeft: 6,
+                  flex: 1,
+                }}
+              >
+                Chave NFC-e: {initialData.accessKey}
+                {initialData.cnpjFormatted
+                  ? ` • CNPJ ${initialData.cnpjFormatted}`
+                  : ''}
+              </Text>
+            </View>
+          )}
 
           <View
             style={{
@@ -186,22 +227,24 @@ export default function ScanReviewScreen() {
               paddingTop: 10,
               borderTopWidth: 1,
               borderTopColor: '#F1F5F9',
-              marginTop: 8,
+              marginTop: 6,
             }}
           >
             <Text
               style={{
                 color: '#64748B',
-                fontSize: 15,
+                fontSize: 14,
                 fontFamily: 'SpaceGrotesk_500Medium',
               }}
             >
               Total da Nota:
             </Text>
             <Text
+              numberOfLines={1}
+              adjustsFontSizeToFit
               style={{
                 color: '#059669',
-                fontSize: 26,
+                fontSize: 24,
                 fontFamily: 'SpaceGrotesk_700Bold',
               }}
             >
@@ -215,8 +258,8 @@ export default function ScanReviewScreen() {
               borderWidth: 1,
               borderColor: '#A7F3D0',
               borderRadius: 12,
-              padding: 12,
-              marginTop: 12,
+              padding: 10,
+              marginTop: 10,
               flexDirection: 'row',
               alignItems: 'center',
             }}
@@ -225,7 +268,7 @@ export default function ScanReviewScreen() {
             <Text
               style={{
                 color: '#065F46',
-                fontSize: 12,
+                fontSize: 11,
                 fontFamily: 'SpaceGrotesk_600SemiBold',
                 marginLeft: 8,
                 flex: 1,
@@ -240,9 +283,9 @@ export default function ScanReviewScreen() {
         <Text
           style={{
             color: '#0F172A',
-            fontSize: 17,
+            fontSize: 16,
             fontFamily: 'SpaceGrotesk_700Bold',
-            marginBottom: 12,
+            marginBottom: 10,
           }}
         >
           Produtos Encontrados na Nota ({items.length})
@@ -258,60 +301,63 @@ export default function ScanReviewScreen() {
                 borderWidth: 1,
                 borderColor: '#E2E8F0',
                 borderRadius: 16,
-                padding: 16,
+                padding: 14,
                 flexDirection: 'row',
                 alignItems: 'center',
                 justifyContent: 'space-between',
               }}
             >
-              <View style={{ flex: 1, marginRight: 12 }}>
+              <View style={{ flex: 1, marginRight: 10 }}>
+                <Text
+                  numberOfLines={2}
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 15,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginBottom: 4,
+                  }}
+                >
+                  {item.name}
+                </Text>
+
                 <View
                   style={{
                     flexDirection: 'row',
                     alignItems: 'center',
                     flexWrap: 'wrap',
-                    marginBottom: 4,
+                    gap: 6,
                   }}
                 >
                   <Text
                     style={{
-                      color: '#0F172A',
-                      fontSize: 16,
-                      fontFamily: 'SpaceGrotesk_700Bold',
-                      marginRight: 8,
+                      color: '#64748B',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_500Medium',
                     }}
                   >
-                    {item.name}
+                    {item.quantity} {item.unit} ×{' '}
+                    {formatCurrencyBRL(item.unitPrice)}
+                    {item.previousPrice && (
+                      <Text style={{ color: '#94A3B8' }}>
+                        {' '}
+                        (era {formatCurrencyBRL(item.previousPrice)})
+                      </Text>
+                    )}
                   </Text>
                   <PriceBadge
                     currentPrice={item.unitPrice}
                     previousPrice={item.previousPrice}
                   />
                 </View>
-
-                <Text
-                  style={{
-                    color: '#64748B',
-                    fontSize: 12,
-                    fontFamily: 'SpaceGrotesk_500Medium',
-                  }}
-                >
-                  {item.quantity} {item.unit} ×{' '}
-                  {formatCurrencyBRL(item.unitPrice)}
-                  {item.previousPrice && (
-                    <Text style={{ color: '#94A3B8' }}>
-                      {' '}
-                      (era {formatCurrencyBRL(item.previousPrice)})
-                    </Text>
-                  )}
-                </Text>
               </View>
 
-              <View style={{ alignItems: 'flex-end' }}>
+              <View style={{ alignItems: 'flex-end', flexShrink: 0 }}>
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#0F172A',
-                    fontSize: 17,
+                    fontSize: 15,
                     fontFamily: 'SpaceGrotesk_700Bold',
                   }}
                 >
@@ -320,7 +366,7 @@ export default function ScanReviewScreen() {
                 <TouchableOpacity
                   onPress={() => handleRemoveItem(item.id)}
                   hitSlop={{ top: 10, bottom: 10, left: 10, right: 10 }}
-                  style={{ marginTop: 4 }}
+                  style={{ marginTop: 6 }}
                 >
                   <Trash2 size={16} color="#94A3B8" />
                 </TouchableOpacity>
@@ -340,8 +386,8 @@ export default function ScanReviewScreen() {
           backgroundColor: '#FFFFFF',
           borderTopWidth: 1,
           borderTopColor: '#E2E8F0',
-          paddingHorizontal: 20,
-          paddingVertical: 14,
+          paddingHorizontal: 16,
+          paddingVertical: 12,
         }}
       >
         <TouchableOpacity
@@ -349,18 +395,21 @@ export default function ScanReviewScreen() {
           onPress={handleConfirmAndSave}
           style={{
             backgroundColor: '#059669',
-            paddingVertical: 16,
-            borderRadius: 12,
+            paddingVertical: 15,
+            paddingHorizontal: 16,
+            borderRadius: 14,
             alignItems: 'center',
             justifyContent: 'center',
             flexDirection: 'row',
           }}
         >
-          <CheckCircle2 size={20} color="#FFFFFF" />
+          <CheckCircle2 size={19} color="#FFFFFF" />
           <Text
+            numberOfLines={1}
+            adjustsFontSizeToFit
             style={{
               color: '#FFFFFF',
-              fontSize: 16,
+              fontSize: 15,
               fontFamily: 'SpaceGrotesk_700Bold',
               marginLeft: 8,
             }}

@@ -599,17 +599,53 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   },
 
   importScannedInvoice: (result: ScannedInvoiceResult) => {
-    const currentMonthId = get().selectedMonthId || '2026-11';
+    const stateSnapshot = get();
+    const currentMonthId = stateSnapshot.selectedMonthId || '2026-11';
+    const currentMonthObj = stateSnapshot.months.find(
+      (m) => m.id === currentMonthId
+    );
+    const currentShortLabel = currentMonthObj?.shortLabel || 'Nov';
+
+    // Procura preço anterior real na base histórica do usuário (por código de barras ou nome similar)
+    const findHistoricalPreviousPrice = (
+      name: string,
+      barcode?: string
+    ): number | undefined => {
+      const normalized = name.toLowerCase().trim();
+      for (const existing of stateSnapshot.items) {
+        if (existing.name.toLowerCase().trim() === normalized) {
+          return existing.price;
+        }
+      }
+      for (const purchase of stateSnapshot.purchases) {
+        for (const pi of purchase.items) {
+          if (barcode && pi.barcode && pi.barcode === barcode) {
+            return pi.unitPrice;
+          }
+          if (pi.name.toLowerCase().trim() === normalized) {
+            return pi.unitPrice;
+          }
+        }
+      }
+      return undefined;
+    };
+
+    const enrichedScannedItems = result.items.map((i) => ({
+      ...i,
+      previousPrice:
+        i.previousPrice ?? findHistoricalPreviousPrice(i.name, i.barcode),
+    }));
+
     const newPurchase: HistoricalPurchase = {
       id: `purchase-${Date.now()}`,
       monthId: currentMonthId,
       storeName: result.storeName,
       date: result.date,
       total: result.totalAmount,
-      itemsCount: result.items.length,
+      itemsCount: enrichedScannedItems.length,
       origin: result.origin,
       nfeAccessKey: result.accessKey,
-      items: result.items.map((i) => ({
+      items: enrichedScannedItems.map((i) => ({
         id: i.id || `item-${Math.random()}`,
         name: i.name,
         quantity: i.quantity,
@@ -622,16 +658,18 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       })),
     };
 
-    const convertedItems: ShoppingItemUI[] = result.items.map((scanned) => ({
-      id: scanned.id || Date.now().toString() + Math.random(),
-      name: scanned.name,
-      quantity: scanned.quantity,
-      unit: scanned.unit,
-      price: scanned.unitPrice,
-      previousPrice: scanned.previousPrice,
-      isChecked: true,
-      category: 'Nota Fiscal',
-    }));
+    const convertedItems: ShoppingItemUI[] = enrichedScannedItems.map(
+      (scanned) => ({
+        id: scanned.id || Date.now().toString() + Math.random(),
+        name: scanned.name,
+        quantity: scanned.quantity,
+        unit: scanned.unit,
+        price: scanned.unitPrice,
+        previousPrice: scanned.previousPrice,
+        isChecked: true,
+        category: 'Nota Fiscal',
+      })
+    );
 
     set((state) => {
       const updatedItems = [...convertedItems, ...state.items];
@@ -660,10 +698,64 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
           : m
       );
 
+      // Atualiza também o Raio-X de produtos (especialmente útil quando a base foi zerada)
+      const updatedTracked = [...state.trackedProducts];
+      for (const item of enrichedScannedItems) {
+        const existingIdx = updatedTracked.findIndex(
+          (tp) => tp.name.toLowerCase().trim() === item.name.toLowerCase().trim()
+        );
+        if (existingIdx >= 0) {
+          const existing = updatedTracked[existingIdx];
+          const newHistory = [
+            ...existing.history.filter((h) => h.monthId !== currentMonthId),
+            {
+              monthId: currentMonthId,
+              monthLabel: currentShortLabel,
+              price: item.unitPrice,
+            },
+          ];
+          const prices = newHistory.map((h) => h.price);
+          const lowestPrice = Math.min(...prices);
+          const highestPrice = Math.max(...prices);
+          const firstPrice = newHistory[0]?.price || item.unitPrice;
+          const trend =
+            firstPrice > 0
+              ? Math.round(((item.unitPrice - firstPrice) / firstPrice) * 1000) /
+                10
+              : 0;
+          updatedTracked[existingIdx] = {
+            ...existing,
+            currentPrice: item.unitPrice,
+            lowestPrice,
+            highestPrice,
+            priceTrendPercent: trend,
+            history: newHistory,
+          };
+        } else {
+          updatedTracked.push({
+            name: item.name,
+            category: 'Nota Fiscal',
+            unit: item.unit,
+            currentPrice: item.unitPrice,
+            lowestPrice: item.unitPrice,
+            highestPrice: item.unitPrice,
+            priceTrendPercent: 0,
+            history: [
+              {
+                monthId: currentMonthId,
+                monthLabel: currentShortLabel,
+                price: item.unitPrice,
+              },
+            ],
+          });
+        }
+      }
+
       return {
         items: updatedItems,
         purchases: [newPurchase, ...state.purchases],
         months: updatedMonths,
+        trackedProducts: updatedTracked,
       };
     });
   },
