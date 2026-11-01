@@ -4,6 +4,7 @@ import {
   parseNfceQrCode,
   decodeNfceAccessKey,
   parseSefazHtml,
+  parseSefazPlainText,
   validateReceiptQrCode,
 } from '../src/services/nfceParser.ts';
 
@@ -73,6 +74,28 @@ describe('nfceParser - Extração de QR Code da Nota Fiscal (SEFAZ)', () => {
     assert.equal(parsed.items[0].totalPrice, 55.8);
     assert.equal(parsed.items[1].unit, 'KG');
     assert.equal(parsed.items[1].quantity, 1.5);
+  });
+
+  it('deve extrair produtos de texto copiado da SEFAZ pós-CAPTCHA (parseSefazPlainText)', () => {
+    const copiedFromSefazAfterCaptcha = `
+      DOCUMENTO AUXILIAR DA NOTA FISCAL DE CONSUMIDOR ELETRÔNICA
+      CARREFOUR COMERCIO E INDUSTRIA LTDA
+      CNPJ: 45.543.915/0001-81
+      LEITE INTEGRAL PIRACANJUBA 1L (Código: 7898215150015) Qtde.: 6 UN: UN Vl. Unit.: 4,79 Vl. Total 28,74
+      CAFE PILAO TORRADO 500G (Código: 7891000100012) Qtde.: 2 UN: UN Vl. Unit.: 18,90 Vl. Total 37,80
+      Valor a pagar R$: 66,54
+    `;
+
+    const parsed = parseSefazPlainText(copiedFromSefazAfterCaptcha);
+    assert.equal(parsed.storeName, 'CARREFOUR COMERCIO E INDUSTRIA LTDA');
+    assert.equal(parsed.totalAmount, 66.54);
+    assert.equal(parsed.items.length, 2);
+    assert.equal(parsed.items[0].name, 'LEITE INTEGRAL PIRACANJUBA 1L');
+    assert.equal(parsed.items[0].quantity, 6);
+    assert.equal(parsed.items[0].unitPrice, 4.79);
+    assert.equal(parsed.items[0].totalPrice, 28.74);
+    assert.equal(parsed.items[1].name, 'CAFE PILAO TORRADO 500G');
+    assert.equal(parsed.items[1].totalPrice, 37.8);
   });
 
   it('deve rejeitar códigos de barras 1D de produtos e QR Codes Pix durante leitura real da câmera', async () => {

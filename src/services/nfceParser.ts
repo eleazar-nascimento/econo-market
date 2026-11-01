@@ -33,6 +33,8 @@ export interface ScannedInvoiceResult {
   origin: 'qr_nfce' | 'ocr_photo';
   isSimulated?: boolean;
   requiresPhotoFallback?: boolean;
+  requiresCaptchaResolution?: boolean;
+  sefazUrl?: string;
   fallbackReason?: string;
   items: ScannedInvoiceItem[];
 }
@@ -140,7 +142,6 @@ export function validateReceiptQrCode(rawData: string): QrValidationResult {
     };
   }
 
-  // Rejeita QR Code Pix (começa com 000201 e contém br.gov.bcb.pix)
   if (
     trimmed.startsWith('000201') ||
     trimmed.toLowerCase().includes('br.gov.bcb.pix')
@@ -156,7 +157,6 @@ export function validateReceiptQrCode(rawData: string): QrValidationResult {
   const accessKey = keyMatch ? keyMatch[0] : undefined;
   const keyMeta = accessKey ? decodeNfceAccessKey(accessKey) : null;
 
-  // Caso 1: URL de consulta NFC-e da SEFAZ (http://, https:// ou www.fazenda...)
   const looksLikeSefazUrl =
     /^(https?:\/\/|www\.)/i.test(trimmed) &&
     (Boolean(keyMeta) ||
@@ -172,7 +172,6 @@ export function validateReceiptQrCode(rawData: string): QrValidationResult {
     };
   }
 
-  // Caso 2: QR Code CF-e SAT (São Paulo) — formato: 44_digitos|AAAAMMDDHHMMSS|valor_total|...
   if (keyMeta && trimmed.includes('|') && !/^https?:\/\//i.test(trimmed)) {
     const parts = trimmed.split('|');
     const rawDate = parts[1] || '';
@@ -196,7 +195,6 @@ export function validateReceiptQrCode(rawData: string): QrValidationResult {
     };
   }
 
-  // Caso 3: Apenas a Chave de Acesso de 44 dígitos válida
   if (keyMeta) {
     return {
       valid: true,
@@ -233,7 +231,6 @@ function parseBrDecimal(raw?: string, fallback = 0): number {
     .trim();
   if (!cleaned) return fallback;
 
-  // Se tiver vírgula como separador decimal brasileiro (ex: 1.234,56 ou 27,90)
   if (cleaned.includes(',')) {
     const normalized = cleaned.replace(/\./g, '').replace(',', '.');
     const num = parseFloat(normalized);
@@ -242,6 +239,131 @@ function parseBrDecimal(raw?: string, fallback = 0): number {
 
   const num = parseFloat(cleaned);
   return Number.isFinite(num) ? num : fallback;
+}
+
+/**
+ * Extrai produtos e estabelecimento a partir do texto puro do DANFE NFC-e
+ * (funciona tanto em HTML jQuery Mobile da SEFAZ sem tags <tr> quanto em textos copiados pós-CAPTCHA!)
+ */
+export function parseSefazPlainText(rawText: string): {
+  storeName?: string;
+  totalAmount?: number;
+  accessKey?: string;
+  items: ScannedInvoiceItem[];
+} {
+  const textWithNewlines = rawText
+    .replace(/<script[\s\S]*?<\/script>/gi, '\n')
+    .replace(/<style[\s\S]*?<\/style>/gi, '\n')
+    .replace(/<[^>]+>/g, '\n')
+    .replace(/&nbsp;/gi, ' ')
+    .replace(/&amp;/gi, '&')
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;/gi, "'");
+
+  const items: ScannedInvoiceItem[] = [];
+  let idx = 1;
+
+  // Extrai chave de 44 dígitos caso esteja no texto
+  const keyMatch = textWithNewlines.replace(/\D/g, ' ').match(/\b\d{44}\b/);
+  const accessKey = keyMatch ? keyMatch[0] : undefined;
+
+  // Extrai possível nome da loja (linha acima de CNPJ:)
+  let storeName: string | undefined;
+  const lines = textWithNewlines
+    .split(/\r?\n/)
+    .map((l) => l.replace(/\s+/g, ' ').trim())
+    .filter((l) => l.length > 0);
+
+  const cnpjLineIdx = lines.findIndex((l) => /CNPJ\s*:/i.test(l));
+  if (cnpjLineIdx > 0) {
+    for (let i = cnpjLineIdx - 1; i >= 0; i--) {
+      const candidate = lines[i];
+      if (
+        candidate.length >= 4 &&
+        !/DOCUMENTO AUXILIAR|NOTA FISCAL|CONSUMIDOR|DANFE|SECRETARIA|FAZENDA/i.test(
+          candidate
+        )
+      ) {
+        storeName = candidate;
+        break;
+      }
+    }
+  }
+
+  // Remove cabeçalho até o CNPJ para não contaminar o nome do primeiro produto
+  const bodyLines =
+    cnpjLineIdx >= 0 ? lines.slice(cnpjLineIdx + 1) : lines;
+  const flatText = bodyLines.join(' ');
+  const danfeBlockRegex =
+    /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s.,/&-]{2,80}?)\s*\(\s*C[oó]digo\s*:\s*([0-9A-Za-z-]+)\s*\)\s*Qtde\.?\s*:\s*([\d.,]+)\s*UN\.?\s*:\s*([A-Za-z]{1,6})\s*Vl\.?\s*Unit\.?\s*:\s*([\d.,]+)\s*(?:Vl\.?\s*Total|Valor\s*Total)?\s*:?\s*([\d.,]+)/gi;
+
+  let m: RegExpExecArray | null;
+  while ((m = danfeBlockRegex.exec(flatText)) !== null) {
+    const rawName = m[1]
+      .replace(/^.*?(?:Vl\.?\s*Total|Valor\s*Total)\s*:?\s*[\d.,]+\s+/i, '')
+      .replace(/^(?:[\d.,]+)\s+/i, '')
+      .trim();
+    const code = m[2].trim();
+    const qty = parseBrDecimal(m[3], 1);
+    const unitRaw = m[4].trim().toUpperCase();
+    const unit = unitRaw === 'KG' || unitRaw === 'LT' ? unitRaw : 'UN';
+    const unitPrice = parseBrDecimal(m[5], 0);
+    const totalPrice =
+      parseBrDecimal(m[6], 0) || Math.round(qty * unitPrice * 100) / 100;
+
+    if (rawName.length >= 2 && (unitPrice > 0 || totalPrice > 0)) {
+      items.push({
+        id: `txt-${idx++}`,
+        name: rawName,
+        barcode: code.length >= 8 ? code : undefined,
+        quantity: qty > 0 ? qty : 1,
+        unit,
+        unitPrice: unitPrice > 0 ? unitPrice : totalPrice,
+        totalPrice: totalPrice > 0 ? totalPrice : unitPrice,
+      });
+    }
+  }
+
+  // Padrão Alternativo (Cupom / Texto Tabular): "001 ARROZ CAMIL 5KG 2 UN X 29,90 59,80"
+  if (items.length === 0) {
+    const lineItemRegex =
+      /^(?:\d{1,3}\s+)?(?:\d{7,14}\s+)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s.,/-]{2,55}?)\s+(\d+(?:[.,]\d{1,3})?)\s*(UN|KG|LT|PC|CX)\s*[xX*]?\s*(?:R\$\s*)?(\d+(?:[.,]\d{2}))\s+(?:R\$\s*)?(\d+(?:[.,]\d{2}))$/i;
+
+    for (const line of lines) {
+      const lm = line.match(lineItemRegex);
+      if (lm) {
+        const name = lm[1].trim();
+        const qty = parseBrDecimal(lm[2], 1);
+        const unit = lm[3].toUpperCase() === 'KG' ? 'KG' : 'UN';
+        const unitPrice = parseBrDecimal(lm[4], 0);
+        const totalPrice = parseBrDecimal(lm[5], 0);
+        if (name && totalPrice > 0) {
+          items.push({
+            id: `tab-${idx++}`,
+            name,
+            quantity: qty,
+            unit,
+            unitPrice,
+            totalPrice,
+          });
+        }
+      }
+    }
+  }
+
+  const totalMatch = flatText.match(
+    /(?:Valor\s+a\s+pagar|Valor\s+Total\s+da\s+Nota|Total\s+R\$)\s*(?:R\$)?\s*:?\s*([\d.,]{3,12})/i
+  );
+  const totalAmount = totalMatch
+    ? parseBrDecimal(totalMatch[1], 0)
+    : undefined;
+
+  return {
+    storeName,
+    totalAmount: totalAmount && totalAmount > 0 ? totalAmount : undefined,
+    accessKey,
+    items,
+  };
 }
 
 /**
@@ -254,19 +376,18 @@ export function parseSefazHtml(html: string): {
 } {
   const items: ScannedInvoiceItem[] = [];
 
-  // 1. Extrai nome da loja (padrão SVRS/SP/RJ/PR id="u20" ou class="txtTopo" ou razão social)
+  // 1. Extrai nome da loja (id="u20" ou class="txtTopo" ou razão social)
   const storeMatch =
     html.match(/id=["']u20["'][^>]*>([\s\S]*?)<\//i) ||
     html.match(/class=["'][^"']*txtTopo[^"']*["'][^>]*>([\s\S]*?)<\//i) ||
     html.match(
       /Raz[aã]o\s+Social[\s\S]{0,120}?<(?:td|dd|strong)[^>]*>([\s\S]*?)<\//i
     );
-  const storeName = storeMatch
+  let storeName = storeMatch
     ? decodeHtmlEntities(storeMatch[1].replace(/<[^>]+>/g, ''))
     : undefined;
 
-  // 2. Padrão A (Nacional / SVRS / SP / RJ / PR / RS / SC / BA / PE / GO / DF):
-  // Procura qualquer bloco <tr> que contenha class="txtTit"
+  // 2. Padrão A (Tabela com class="txtTit")
   const trRegex = /<tr\b[^>]*>([\s\S]*?)<\/tr>/gi;
   let match: RegExpExecArray | null;
   let idx = 1;
@@ -311,7 +432,6 @@ export function parseSefazHtml(html: string): {
       : '';
     if (!rawName) continue;
 
-    // Extrai possível EAN/código
     const rawCode = codeMatch
       ? decodeHtmlEntities(codeMatch[1].replace(/<[^>]+>/g, '')).replace(
           /\D/g,
@@ -360,7 +480,7 @@ export function parseSefazHtml(html: string): {
     }
   }
 
-  // 3. Padrão B (SEFAZ MG / CE / Tabelas de colunas <td> sem classes txtTit)
+  // 3. Padrão B (Tabelas de colunas <td> como SEFAZ MG / CE)
   if (items.length === 0) {
     trRegex.lastIndex = 0;
     while ((match = trRegex.exec(html)) !== null) {
@@ -370,9 +490,11 @@ export function parseSefazHtml(html: string): {
         const cols = tdMatches.map((m) =>
           decodeHtmlEntities(m[1].replace(/<[^>]+>/g, ''))
         );
-        // Exemplo MG: [Descrição, Qtde, UN, Vl. Unit, Vl. Total] ou [Código, Descrição, Qtde, UN, Vl. Total]
         const nameCol = cols.find(
-          (c) => c.length >= 4 && /[A-Za-zÀ-ÿ]{3,}/.test(c) && !/^(UN|KG|LT|PC|CX)$/i.test(c)
+          (c) =>
+            c.length >= 4 &&
+            /[A-Za-zÀ-ÿ]{3,}/.test(c) &&
+            !/^(UN|KG|LT|PC|CX)$/i.test(c)
         );
         const unitCol = cols.find((c) => /^(UN|KG|LT|PC|CX|GR|ML)$/i.test(c));
         const numericCols = cols
@@ -401,7 +523,19 @@ export function parseSefazHtml(html: string): {
     }
   }
 
-  // 4. Valor Total da Nota
+  // 4. Padrão C: Extrator Universal por Texto Puro (jQuery Mobile, listas, etc.)
+  let plainResultTotal: number | undefined;
+  if (items.length === 0) {
+    const plainParsed = parseSefazPlainText(html);
+    if (plainParsed.items.length > 0) {
+      items.push(...plainParsed.items);
+      if (!storeName && plainParsed.storeName) {
+        storeName = plainParsed.storeName;
+      }
+      plainResultTotal = plainParsed.totalAmount;
+    }
+  }
+
   const totalMatch =
     html.match(
       /class=["'][^"']*txtMax[^"']*["'][^>]*>([\s\S]*?)<\//i
@@ -411,7 +545,7 @@ export function parseSefazHtml(html: string): {
     );
   const parsedTotal = totalMatch
     ? parseBrDecimal(totalMatch[1], 0)
-    : undefined;
+    : plainResultTotal;
 
   return {
     storeName,
@@ -421,7 +555,7 @@ export function parseSefazHtml(html: string): {
 }
 
 /**
- * Faz o fetch da URL da SEFAZ seguindo redirecionamentos e iframes internos (comum na SVRS, PR, RJ, RS)
+ * Faz o fetch da URL da SEFAZ seguindo redirecionamentos, iframes e framesets
  */
 async function fetchSefazHtmlWithIframeSupport(
   rawUrl: string
@@ -430,7 +564,6 @@ async function fetchSefazHtmlWithIframeSupport(
     ? rawUrl
     : `https://${rawUrl}`;
 
-  // Tenta HTTPS primeiro (Android bloqueia HTTP puro por padrão) e depois a URL original
   const urlsToTry = normalizedUrl.startsWith('http://')
     ? [normalizedUrl.replace(/^http:\/\//i, 'https://'), normalizedUrl]
     : [normalizedUrl];
@@ -456,35 +589,39 @@ async function fetchSefazHtmlWithIframeSupport(
 
       if (!response.ok) continue;
       const html = await response.text();
-      if (!html || html.length < 100) continue;
+      if (!html || html.length < 80) continue;
 
-      // Verifica se já contém os itens diretamente
       const initialParse = parseSefazHtml(html);
       if (initialParse.items.length > 0) {
         return html;
       }
 
-      // Verifica se a página da SEFAZ usa um <iframe src="..."> para carregar o DANFE NFC-e
-      const iframeMatch = html.match(/<iframe[^>]+src=["']([^"']+)["']/i);
-      if (iframeMatch?.[1]) {
-        const iframeSrc = decodeHtmlEntities(iframeMatch[1]);
-        const resolvedIframeUrl = iframeSrc.startsWith('http')
-          ? iframeSrc
-          : new URL(iframeSrc, targetUrl).toString();
+      // Verifica <iframe src="...">, <frame src="..."> ou meta refresh
+      const childUrlMatch =
+        html.match(/<(?:iframe|frame)\b[^>]+src=["']([^"']+)["']/i) ||
+        html.match(
+          /<meta\b[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"'\s>]+)/i
+        );
+
+      if (childUrlMatch?.[1]) {
+        const childSrc = decodeHtmlEntities(childUrlMatch[1]);
+        const resolvedChildUrl = childSrc.startsWith('http')
+          ? childSrc
+          : new URL(childSrc, targetUrl).toString();
 
         const controller2 = new AbortController();
         const timeoutId2 = setTimeout(() => controller2.abort(), 6000);
-        const iframeResp = await fetch(resolvedIframeUrl, {
+        const childResp = await fetch(resolvedChildUrl, {
           method: 'GET',
           headers,
           signal: controller2.signal,
         });
         clearTimeout(timeoutId2);
 
-        if (iframeResp.ok) {
-          const iframeHtml = await iframeResp.text();
-          if (iframeHtml && iframeHtml.length > 100) {
-            return iframeHtml;
+        if (childResp.ok) {
+          const childHtml = await childResp.text();
+          if (childHtml && childHtml.length > 80) {
+            return childHtml;
           }
         }
       }
@@ -604,8 +741,6 @@ export function getSimulatedNfceResult(
 
 /**
  * Faz a extração e parsing dos dados a partir do QR Code da NFC-e (SEFAZ).
- * - Quando chamado pela câmera real (`allowDemoFallback = false`), NUNCA inventa produtos fictícios.
- * - Quando chamado pelo botão de simulação ou URL demo (`allowDemoFallback = true`), retorna os dados simulados.
  */
 export async function parseNfceQrCode(
   qrData: string,
@@ -619,17 +754,14 @@ export async function parseNfceQrCode(
 
   const allowDemo = options?.allowDemoFallback ?? isDemoInput;
 
-  // Extrai chave de 44 dígitos caso presente
   const matchKey = trimmed.match(/[0-9]{44}/);
   const accessKey = matchKey ? matchKey[0] : undefined;
   const keyMeta = accessKey ? decodeNfceAccessKey(accessKey) : null;
 
-  // Se for explicitamente o modo de simulação/demo
   if (isDemoInput && allowDemo) {
     return getSimulatedNfceResult(accessKey, trimmed);
   }
 
-  // Valida o formato do QR Code lido pela câmera
   const validation = validateReceiptQrCode(trimmed);
   if (!validation.valid) {
     if (allowDemo) {
@@ -641,8 +773,6 @@ export async function parseNfceQrCode(
     );
   }
 
-  // Caso 1: QR Code de Cupom Fiscal Eletrônico SAT (comum em SP)
-  // O padrão SAT da SEFAZ codifica apenas: Chave44|DataHora|ValorTotal|CPFCNPJ|Assinatura (não possui URL com lista de itens)
   if (validation.kind === 'sat_pipe') {
     return {
       storeName: keyMeta
@@ -657,14 +787,19 @@ export async function parseNfceQrCode(
       origin: 'qr_nfce',
       requiresPhotoFallback: true,
       fallbackReason:
-        'Este cupom utiliza tecnologia CF-e SAT, cujo QR Code contém apenas a Chave de Acesso e o Valor Total (sem link público dos itens). Fotografe o papel do cupom com a IA para extrair os produtos reais!',
+        'Este cupom é um CF-e SAT (contém a Chave e o Valor Total de R$ ' +
+        (validation.satTotal?.toFixed(2) || '0,00') +
+        ', sem link de itens). Você pode fotografar o cupom ou consultar na SEFAZ!',
       items: [],
     };
   }
 
-  // Caso 2: URL real da SEFAZ NFC-e
   if (validation.kind === 'nfce_url') {
-    const html = await fetchSefazHtmlWithIframeSupport(trimmed);
+    const normalizedSefazUrl = /^https?:\/\//i.test(trimmed)
+      ? trimmed
+      : `https://${trimmed}`;
+
+    const html = await fetchSefazHtmlWithIframeSupport(normalizedSefazUrl);
     if (html) {
       const parsed = parseSefazHtml(html);
       if (parsed.items.length > 0) {
@@ -695,7 +830,6 @@ export async function parseNfceQrCode(
       return getSimulatedNfceResult(accessKey, trimmed);
     }
 
-    // Se o portal da SEFAZ exigiu CAPTCHA ou bloqueou a consulta automática, NUNCA retorna itens falsos!
     return {
       storeName: keyMeta
         ? `Nota Fiscal (${keyMeta.ufSigla} • #${keyMeta.invoiceNumber})`
@@ -708,13 +842,14 @@ export async function parseNfceQrCode(
       cnpjFormatted: keyMeta?.cnpjFormatted,
       origin: 'qr_nfce',
       requiresPhotoFallback: true,
+      requiresCaptchaResolution: true,
+      sefazUrl: normalizedSefazUrl,
       fallbackReason:
-        'O portal da SEFAZ deste estado exigiu verificação anti-robô (CAPTCHA) para exibir os itens. Tire uma foto do cupom impresso usando a opção "Fotografar Itens com IA" para ler os produtos reais da sua nota!',
+        'O portal da SEFAZ pediu confirmação de CAPTCHA para liberar os itens desta nota. Você pode resolver o CAPTCHA abrindo a nota na SEFAZ e colando o texto aqui, ou fotografar o papel!',
       items: [],
     };
   }
 
-  // Caso 3: Apenas Chave de Acesso de 44 dígitos sem URL pública
   if (allowDemo) {
     return getSimulatedNfceResult(accessKey, trimmed);
   }
@@ -732,7 +867,7 @@ export async function parseNfceQrCode(
     origin: 'qr_nfce',
     requiresPhotoFallback: true,
     fallbackReason:
-      'Apenas a chave numérica de 44 dígitos foi lida (sem URL pública dos itens). Tire uma foto do cupom impresso para extrair todos os produtos com a IA!',
+      'Chave de 44 dígitos identificada. Tire uma foto do cupom ou cole os itens da consulta SEFAZ!',
     items: [],
   };
 }

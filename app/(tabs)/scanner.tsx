@@ -10,6 +10,7 @@ import {
   Modal,
   TextInput,
   KeyboardAvoidingView,
+  Linking,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import {
@@ -29,19 +30,27 @@ import {
   KeyRound,
   AlertTriangle,
   X,
+  ExternalLink,
+  ClipboardPaste,
+  ShieldCheck,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import {
   parseNfceQrCode,
   validateReceiptQrCode,
+  parseSefazHtml,
+  parseSefazPlainText,
   DEMO_SAMPLE_KEY,
+  ScannedInvoiceResult,
 } from '../../src/services/nfceParser';
 import {
   parseInvoicePhotoWithGemini,
+  parseSefazContentWithGemini,
   takeCupomPhoto,
   pickCupomFromGallery,
   getEffectiveGeminiApiKey,
   saveCustomGeminiApiKey,
+  testGeminiApiKeyConnection,
 } from '../../src/services/geminiOcrService';
 import {
   triggerSuccessHaptic,
@@ -64,14 +73,25 @@ export default function ScannerScreen() {
   const [qrWarningMessage, setQrWarningMessage] = useState<string | null>(null);
   const [cameraMountError, setCameraMountError] = useState<string | null>(null);
 
-  // Estado de Configuração da Chave Gemini IA no próprio App
+  // Modal de Configuração e Teste da Chave Gemini IA
   const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
   const [apiKeyInput, setApiKeyInput] = useState<string>('');
   const [hasValidGeminiKey, setHasValidGeminiKey] = useState<boolean>(false);
+  const [isTestingKey, setIsTestingKey] = useState<boolean>(false);
+  const [keyTestFeedback, setKeyTestFeedback] = useState<{
+    ok: boolean;
+    message: string;
+  } | null>(null);
+
+  // Modal para Resolver CAPTCHA da SEFAZ (Abre SEFAZ + Extrai Texto Colado)
+  const [captchaModalOpen, setCaptchaModalOpen] = useState<boolean>(false);
+  const [pendingCaptchaScan, setPendingCaptchaScan] =
+    useState<ScannedInvoiceResult | null>(null);
+  const [pastedSefazText, setPastedSefazText] = useState<string>('');
+  const [isExtractingPasted, setIsExtractingPasted] = useState<boolean>(false);
 
   const cameraRef = useRef<CameraView | null>(null);
   const scanLockRef = useRef<boolean>(false);
-  // Estabilizador de leitura: exige 2 leituras idênticas seguidas para evitar leitura truncada/instável
   const candidateQrRef = useRef<{ data: string; count: number; ts: number }>({
     data: '',
     count: 0,
@@ -87,20 +107,30 @@ export default function ScannerScreen() {
     });
   }, []);
 
-  const handleSaveApiKey = async () => {
+  const handleSaveAndTestApiKey = async () => {
     const trimmed = apiKeyInput.trim();
     await saveCustomGeminiApiKey(trimmed);
     setHasValidGeminiKey(
       trimmed.startsWith('AIza') || trimmed.startsWith('AQ.')
     );
-    setApiKeyModalOpen(false);
-    triggerSuccessHaptic();
-    Alert.alert(
-      'Chave Salva!',
-      trimmed
-        ? 'Sua chave da API Gemini foi salva no aparelho. Agora você já pode fotografar cupons reais!'
-        : 'A chave personalizada foi removida.'
-    );
+
+    if (!trimmed) {
+      setKeyTestFeedback({
+        ok: false,
+        message: 'Chave removida.',
+      });
+      return;
+    }
+
+    setIsTestingKey(true);
+    setKeyTestFeedback(null);
+    const testRes = await testGeminiApiKeyConnection(trimmed);
+    setIsTestingKey(false);
+    setKeyTestFeedback(testRes);
+
+    if (testRes.ok) {
+      triggerSuccessHaptic();
+    }
   };
 
   const handleEnableCamera = async () => {
@@ -120,6 +150,99 @@ export default function ScannerScreen() {
     scanLockRef.current = false;
     candidateQrRef.current = { data: '', count: 0, ts: 0 };
     setIsCameraActive(true);
+  };
+
+  const handleOpenSefazInBrowser = async (url?: string) => {
+    const targetUrl =
+      url ||
+      pendingCaptchaScan?.sefazUrl ||
+      (lastScannedData && /^https?:\/\//i.test(lastScannedData)
+        ? lastScannedData
+        : 'https://www.nfe.fazenda.gov.br');
+    try {
+      await Linking.openURL(targetUrl);
+    } catch {
+      Alert.alert(
+        'Erro ao Abrir Link',
+        `Não foi possível abrir o navegador automaticamente. Acesse: ${targetUrl}`
+      );
+    }
+  };
+
+  const handleExtractFromPastedSefaz = async () => {
+    const raw = pastedSefazText.trim();
+    if (raw.length < 15) {
+      Alert.alert(
+        'Texto Vazio',
+        'Abra a nota na SEFAZ, resolva o CAPTCHA, copie todo o texto da nota exibida e cole no campo acima.'
+      );
+      return;
+    }
+
+    setIsExtractingPasted(true);
+    try {
+      // 1. Tenta extração local determinística (instantânea, 100% offline, funciona com texto copiado da SEFAZ)
+      const localHtmlParsed = parseSefazHtml(raw);
+      const localPlainParsed =
+        localHtmlParsed.items.length > 0
+          ? localHtmlParsed
+          : parseSefazPlainText(raw);
+
+      if (localPlainParsed.items.length > 0) {
+        const sumItems = localPlainParsed.items.reduce(
+          (acc, i) => acc + i.totalPrice,
+          0
+        );
+        const finalResult: ScannedInvoiceResult = {
+          storeName:
+            localPlainParsed.storeName ||
+            pendingCaptchaScan?.storeName ||
+            'Supermercado NFC-e SEFAZ',
+          date:
+            pendingCaptchaScan?.date || new Date().toISOString().split('T')[0],
+          totalAmount:
+            localPlainParsed.totalAmount || Math.round(sumItems * 100) / 100,
+          accessKey:
+            pendingCaptchaScan?.accessKey ||
+            (localPlainParsed as any).accessKey,
+          ufSigla: pendingCaptchaScan?.ufSigla,
+          cnpjFormatted: pendingCaptchaScan?.cnpjFormatted,
+          origin: 'qr_nfce',
+          items: localPlainParsed.items,
+        };
+
+        setIsExtractingPasted(false);
+        setCaptchaModalOpen(false);
+        setPastedSefazText('');
+        triggerSuccessHaptic();
+        router.push({
+          pathname: '/scan-review',
+          params: { data: JSON.stringify(finalResult) },
+        });
+        return;
+      }
+
+      // 2. Fallback com IA caso o texto copiado esteja em um formato livre/diferente
+      const aiResult = await parseSefazContentWithGemini(
+        raw,
+        pendingCaptchaScan?.accessKey
+      );
+      setIsExtractingPasted(false);
+      setCaptchaModalOpen(false);
+      setPastedSefazText('');
+      triggerSuccessHaptic();
+      router.push({
+        pathname: '/scan-review',
+        params: { data: JSON.stringify(aiResult) },
+      });
+    } catch (err: any) {
+      setIsExtractingPasted(false);
+      Alert.alert(
+        'Não Foi Possível Extrair',
+        err?.message ||
+          'Certifique-se de copiar a parte da página da SEFAZ onde aparecem os nomes dos produtos, quantidades e valores.'
+      );
+    }
   };
 
   const handleScanNfceQr = useCallback(
@@ -143,39 +266,11 @@ export default function ScannerScreen() {
         setIsProcessing(false);
         scanLockRef.current = false;
 
-        // Se a nota for SAT (que não tem lista de itens no QR Code) ou se a SEFAZ exigir CAPTCHA,
-        // NUNCA inventa produtos falsos: explica os dados reais lidos da chave e oferece fotografar os itens!
+        // Se a SEFAZ pediu CAPTCHA ou se for nota SAT sem URL pública, abre o Modal de Resolução de CAPTCHA / Alternativa
         if (result.requiresPhotoFallback && !isSimulation) {
           triggerSelectionHaptic();
-          const metaDetails = [
-            result.ufSigla ? `Estado: ${result.ufSigla}` : null,
-            result.cnpjFormatted ? `CNPJ: ${result.cnpjFormatted}` : null,
-            result.totalAmount > 0
-              ? `Valor Total no QR: R$ ${result.totalAmount.toFixed(2)}`
-              : null,
-          ]
-            .filter(Boolean)
-            .join('\n');
-
-          Alert.alert(
-            'Nota Identificada! Fotografe os Itens 📸',
-            `${metaDetails ? metaDetails + '\n\n' : ''}${
-              result.fallbackReason ||
-              'Para extrair os produtos exatos desta nota, fotografe a lista de itens impressa no papel.'
-            }`,
-            [
-              {
-                text: 'Fotografar Itens com IA',
-                onPress: () => {
-                  setActiveMode('photo');
-                },
-              },
-              {
-                text: 'Cancelar',
-                style: 'cancel',
-              },
-            ]
-          );
+          setPendingCaptchaScan(result);
+          setCaptchaModalOpen(true);
           return;
         }
 
@@ -202,7 +297,6 @@ export default function ScannerScreen() {
         return;
       }
 
-      // Garante que apenas códigos 2D QR sejam processados (ignora códigos de barras 1D de produtos)
       if (
         scanningResult.type &&
         !String(scanningResult.type).toLowerCase().includes('qr') &&
@@ -214,7 +308,6 @@ export default function ScannerScreen() {
       const scannedText = scanningResult?.data?.trim();
       if (!scannedText) return;
 
-      // Valida se o conteúdo do QR Code pertence a uma Nota Fiscal (NFC-e ou SAT)
       const validation = validateReceiptQrCode(scannedText);
       if (!validation.valid) {
         setQrWarningMessage(
@@ -224,7 +317,6 @@ export default function ScannerScreen() {
         return;
       }
 
-      // Exige 2 leituras consistentes do mesmo QR Code em até 1.5s para eliminar leituras tremidas
       const now = Date.now();
       if (
         candidateQrRef.current.data === scannedText &&
@@ -253,7 +345,6 @@ export default function ScannerScreen() {
     try {
       let photoBase64: string | null = null;
 
-      // 1. Se o CameraView ao vivo estiver ativo e pronto, captura direto do visor
       if (
         permission?.granted &&
         isCameraActive &&
@@ -270,7 +361,6 @@ export default function ScannerScreen() {
         photoBase64 = captured?.base64 || null;
       }
 
-      // 2. Fallback para câmera nativa do sistema via expo-image-picker caso base64 não venha do visor
       if (!photoBase64) {
         setIsProcessing(false);
         photoBase64 = await takeCupomPhoto();
@@ -304,7 +394,7 @@ export default function ScannerScreen() {
       ) {
         Alert.alert('Configurar Chave Gemini IA', err.message, [
           {
-            text: 'Configurar Agora',
+            text: 'Configurar Chave Agora',
             onPress: () => setApiKeyModalOpen(true),
           },
           { text: 'Depois', style: 'cancel' },
@@ -347,7 +437,7 @@ export default function ScannerScreen() {
       ) {
         Alert.alert('Configurar Chave Gemini IA', err.message, [
           {
-            text: 'Configurar Agora',
+            text: 'Configurar Chave Agora',
             onPress: () => setApiKeyModalOpen(true),
           },
           { text: 'Depois', style: 'cancel' },
@@ -415,11 +505,13 @@ export default function ScannerScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          {/* Botão Chave IA */}
           <TouchableOpacity
             testID="btn-open-api-key-modal"
             activeOpacity={0.7}
-            onPress={() => setApiKeyModalOpen(true)}
+            onPress={() => {
+              setKeyTestFeedback(null);
+              setApiKeyModalOpen(true);
+            }}
             style={{
               backgroundColor: hasValidGeminiKey ? '#F3E8FF' : '#FEF3C7',
               borderColor: hasValidGeminiKey ? '#DDD6FE' : '#FDE68A',
@@ -447,7 +539,6 @@ export default function ScannerScreen() {
             </Text>
           </TouchableOpacity>
 
-          {/* Status da Câmera */}
           <TouchableOpacity
             testID="btn-enable-camera"
             activeOpacity={0.7}
@@ -586,7 +677,7 @@ export default function ScannerScreen() {
           </TouchableOpacity>
         </View>
 
-        {/* Visor da Câmera Real (expo-camera CameraView) */}
+        {/* Visor da Câmera Real */}
         <View
           style={{
             alignItems: 'center',
@@ -598,7 +689,7 @@ export default function ScannerScreen() {
             style={{
               width: '100%',
               maxWidth: 340,
-              height: 245,
+              height: 240,
               borderWidth: 2,
               borderColor: activeMode === 'qr' ? '#059669' : '#7C3AED',
               borderRadius: 24,
@@ -633,7 +724,6 @@ export default function ScannerScreen() {
                   enableTorch={torchOn}
                   autofocus="on"
                   barcodeScannerSettings={{
-                    // Lê EXCLUSIVAMENTE QR Code 2D (evita disparo falso em código de barras EAN de produtos)
                     barcodeTypes: ['qr'],
                   }}
                   onCameraReady={() => setIsCameraReady(true)}
@@ -645,7 +735,6 @@ export default function ScannerScreen() {
                   }
                 />
 
-                {/* Controles Flutuantes do Visor (Lanterna & Desligar Visor) */}
                 <View
                   style={{
                     position: 'absolute',
@@ -695,7 +784,6 @@ export default function ScannerScreen() {
                   </TouchableOpacity>
                 </View>
 
-                {/* Moldura de Mira sobre o Vídeo ao Vivo */}
                 <View
                   pointerEvents="none"
                   style={{
@@ -710,8 +798,8 @@ export default function ScannerScreen() {
                 >
                   <View
                     style={{
-                      width: activeMode === 'qr' ? 160 : 220,
-                      height: activeMode === 'qr' ? 160 : 170,
+                      width: activeMode === 'qr' ? 155 : 220,
+                      height: activeMode === 'qr' ? 155 : 165,
                       borderWidth: 2,
                       borderColor:
                         activeMode === 'qr'
@@ -745,12 +833,11 @@ export default function ScannerScreen() {
                 </View>
               </View>
             ) : (
-              /* Fallback / Solicitação de Permissão da Câmera */
               <View style={{ alignItems: 'center', paddingHorizontal: 20 }}>
                 {activeMode === 'qr' ? (
-                  <QrCode size={50} color="#059669" />
+                  <QrCode size={48} color="#059669" />
                 ) : (
-                  <CameraIcon size={48} color="#7C3AED" />
+                  <CameraIcon size={46} color="#7C3AED" />
                 )}
                 <Text
                   style={{
@@ -776,7 +863,7 @@ export default function ScannerScreen() {
                   }}
                 >
                   {activeMode === 'qr'
-                    ? 'Lê o QR Code fiscal da SEFAZ (ignora códigos de barras comuns)'
+                    ? 'Lê o QR Code fiscal da SEFAZ (com suporte a resolução de CAPTCHA)'
                     : 'Fotografe os itens impressos no cupom para leitura via Gemini IA'}
                 </Text>
 
@@ -812,7 +899,6 @@ export default function ScannerScreen() {
             )}
           </View>
 
-          {/* Aviso caso o usuário aponte para um QR Code que não é de Nota Fiscal (ex: Pix) */}
           {qrWarningMessage && (
             <View
               style={{
@@ -843,7 +929,6 @@ export default function ScannerScreen() {
             </View>
           )}
 
-          {/* Último código fiscal lido pela câmera real */}
           {lastScannedData && !qrWarningMessage && (
             <View
               style={{
@@ -908,9 +993,9 @@ export default function ScannerScreen() {
                       fontFamily: 'SpaceGrotesk_700Bold',
                     }}
                   >
-                    Leitura Estrita NFC-e:
+                    Suporte a CAPTCHA SEFAZ:
                   </Text>{' '}
-                  Se a SEFAZ pedir CAPTCHA ou for nota SAT, o app avisa para você fotografar os itens.
+                  Se a SEFAZ pedir CAPTCHA, você pode abrir a nota no navegador e colar os itens aqui em 1 toque!
                 </Text>
               </>
             ) : (
@@ -941,39 +1026,41 @@ export default function ScannerScreen() {
         </View>
 
         {/* Botões de Ação para cada Modo */}
-        <View style={{ gap: 10, marginTop: 12 }}>
+        <View style={{ gap: 8, marginTop: 12 }}>
           {activeMode === 'qr' ? (
             <View style={{ gap: 8 }}>
-              {!showLiveCamera && (
-                <TouchableOpacity
-                  activeOpacity={0.8}
-                  disabled={isProcessing}
-                  onPress={handleEnableCamera}
+              {/* Botão para abrir o Resolvedor de CAPTCHA / Colar Nota SEFAZ */}
+              <TouchableOpacity
+                testID="btn-open-captcha-modal"
+                activeOpacity={0.8}
+                disabled={isProcessing}
+                onPress={() => setCaptchaModalOpen(true)}
+                style={{
+                  backgroundColor: '#ECFDF5',
+                  borderWidth: 1,
+                  borderColor: '#059669',
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'row',
+                }}
+              >
+                <ShieldCheck size={17} color="#059669" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
-                    backgroundColor: '#059669',
-                    paddingVertical: 14,
-                    paddingHorizontal: 16,
-                    borderRadius: 16,
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    flexDirection: 'row',
+                    color: '#047857',
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
                   }}
                 >
-                  <CameraIcon size={18} color="#FFFFFF" />
-                  <Text
-                    numberOfLines={1}
-                    adjustsFontSizeToFit
-                    style={{
-                      color: '#FFFFFF',
-                      fontSize: 15,
-                      fontFamily: 'SpaceGrotesk_700Bold',
-                      marginLeft: 8,
-                    }}
-                  >
-                    Abrir Leitor de QR Code na Câmera
-                  </Text>
-                </TouchableOpacity>
-              )}
+                  SEFAZ pediu CAPTCHA? Abrir & Colar Nota
+                </Text>
+              </TouchableOpacity>
 
               <TouchableOpacity
                 testID="btn-simulate-nfce"
@@ -984,23 +1071,23 @@ export default function ScannerScreen() {
                   backgroundColor: '#F8FAFC',
                   borderWidth: 1,
                   borderColor: '#CBD5E1',
-                  paddingVertical: 12,
-                  paddingHorizontal: 16,
-                  borderRadius: 16,
+                  paddingVertical: 11,
+                  paddingHorizontal: 14,
+                  borderRadius: 14,
                   alignItems: 'center',
                   justifyContent: 'center',
                   flexDirection: 'row',
                 }}
               >
-                <QrCode size={16} color="#475569" />
+                <QrCode size={15} color="#475569" />
                 <Text
                   numberOfLines={1}
                   adjustsFontSizeToFit
                   style={{
                     color: '#475569',
-                    fontSize: 13,
+                    fontSize: 12,
                     fontFamily: 'SpaceGrotesk_700Bold',
-                    marginLeft: 8,
+                    marginLeft: 6,
                   }}
                 >
                   Carregar Nota de Demonstração (Teste)
@@ -1072,21 +1159,245 @@ export default function ScannerScreen() {
               </TouchableOpacity>
             </View>
           )}
-
-          <Text
-            style={{
-              color: '#94A3B8',
-              fontSize: 11,
-              fontFamily: 'SpaceGrotesk_400Regular',
-              textAlign: 'center',
-            }}
-          >
-            Nenhum dado fictício é misturado às suas leituras reais de câmera.
-          </Text>
         </View>
       </ScrollView>
 
-      {/* Modal para Configurar a Chave da API Gemini Direto no Aparelho */}
+      {/* ================= MODAL 1: RESOLVER CAPTCHA DA SEFAZ E EXTRAIR ITENS ================= */}
+      <Modal
+        visible={captchaModalOpen}
+        animationType="slide"
+        transparent={true}
+        onRequestClose={() => setCaptchaModalOpen(false)}
+      >
+        <KeyboardAvoidingView
+          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
+          style={{
+            flex: 1,
+            backgroundColor: 'rgba(15, 23, 42, 0.6)',
+            justifyContent: 'flex-end',
+          }}
+        >
+          <View
+            style={{
+              backgroundColor: '#FFFFFF',
+              borderTopLeftRadius: 28,
+              borderTopRightRadius: 28,
+              padding: 20,
+              maxHeight: '90%',
+            }}
+          >
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                marginBottom: 12,
+              }}
+            >
+              <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+                <ShieldCheck size={20} color="#059669" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 17,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                    flex: 1,
+                  }}
+                >
+                  Resolver CAPTCHA da SEFAZ
+                </Text>
+              </View>
+              <TouchableOpacity
+                onPress={() => setCaptchaModalOpen(false)}
+                style={{ padding: 4 }}
+              >
+                <X size={20} color="#64748B" />
+              </TouchableOpacity>
+            </View>
+
+            <ScrollView showsVerticalScrollIndicator={false}>
+              {pendingCaptchaScan?.accessKey && (
+                <View
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    borderWidth: 1,
+                    borderColor: '#A7F3D0',
+                    borderRadius: 12,
+                    padding: 10,
+                    marginBottom: 12,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#065F46',
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
+                    Nota Identificada: {pendingCaptchaScan.ufSigla || 'BR'} • CNPJ{' '}
+                    {pendingCaptchaScan.cnpjFormatted || 'Validado'}
+                  </Text>
+                  <Text
+                    numberOfLines={1}
+                    style={{
+                      color: '#047857',
+                      fontSize: 11,
+                      fontFamily: 'SpaceGrotesk_500Medium',
+                      marginTop: 2,
+                    }}
+                  >
+                    Chave: {pendingCaptchaScan.accessKey}
+                  </Text>
+                </View>
+              )}
+
+              <Text
+                style={{
+                  color: '#475569',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_400Regular',
+                  lineHeight: 18,
+                  marginBottom: 12,
+                }}
+              >
+                Quando o site da SEFAZ exige confirmação de CAPTCHA anti-robô, siga estes 2 passos rápidos (não gasta créditos de IA):
+              </Text>
+
+              {/* Passo 1: Abrir página oficial da SEFAZ no navegador */}
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => handleOpenSefazInBrowser()}
+                style={{
+                  backgroundColor: '#0F172A',
+                  paddingVertical: 13,
+                  paddingHorizontal: 14,
+                  borderRadius: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 14,
+                }}
+              >
+                <ExternalLink size={17} color="#FFFFFF" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  1. Abrir Nota na SEFAZ (Marcar CAPTCHA e Copiar)
+                </Text>
+              </TouchableOpacity>
+
+              {/* Passo 2: Colar texto copiado da nota */}
+              <Text
+                style={{
+                  color: '#0F172A',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginBottom: 6,
+                }}
+              >
+                2. Cole abaixo o texto copiado da nota aberta na SEFAZ:
+              </Text>
+
+              <TextInput
+                value={pastedSefazText}
+                onChangeText={setPastedSefazText}
+                placeholder="Ex: ARROZ CAMIL 5KG (Código: 123) Qtde.: 1 UN: UN Vl. Unit.: 29,90 Vl. Total 29,90..."
+                placeholderTextColor="#94A3B8"
+                multiline
+                numberOfLines={5}
+                style={{
+                  backgroundColor: '#F8FAFC',
+                  borderWidth: 1,
+                  borderColor: '#CBD5E1',
+                  borderRadius: 14,
+                  padding: 12,
+                  minHeight: 105,
+                  textAlignVertical: 'top',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_400Regular',
+                  color: '#0F172A',
+                  marginBottom: 12,
+                }}
+              />
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                disabled={isExtractingPasted}
+                onPress={handleExtractFromPastedSefaz}
+                style={{
+                  backgroundColor: '#059669',
+                  paddingVertical: 14,
+                  borderRadius: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  marginBottom: 10,
+                }}
+              >
+                {isExtractingPasted ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <>
+                    <ClipboardPaste size={17} color="#FFFFFF" />
+                    <Text
+                      style={{
+                        color: '#FFFFFF',
+                        fontSize: 14,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                        marginLeft: 8,
+                      }}
+                    >
+                      Extrair Produtos do Texto da SEFAZ
+                    </Text>
+                  </>
+                )}
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                activeOpacity={0.8}
+                onPress={() => {
+                  setCaptchaModalOpen(false);
+                  setActiveMode('photo');
+                }}
+                style={{
+                  backgroundColor: '#F3E8FF',
+                  borderWidth: 1,
+                  borderColor: '#DDD6FE',
+                  paddingVertical: 12,
+                  borderRadius: 14,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <CameraIcon size={16} color="#7C3AED" />
+                <Text
+                  style={{
+                    color: '#6D28D9',
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Ou Fotografar Papel do Cupom com IA
+                </Text>
+              </TouchableOpacity>
+            </ScrollView>
+          </View>
+        </KeyboardAvoidingView>
+      </Modal>
+
+      {/* ================= MODAL 2: CONFIGURAR E TESTAR CHAVE DA API GEMINI ================= */}
       <Modal
         visible={apiKeyModalOpen}
         animationType="fade"
@@ -1146,11 +1457,11 @@ export default function ScannerScreen() {
                 marginBottom: 12,
               }}
             >
-              Para ler fotos reais de cupons fiscais com o Gemini 2.5 Flash Vision, cole abaixo sua chave gratuita do{' '}
+              Cole abaixo sua chave gratuita do{' '}
               <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', color: '#0F172A' }}>
-                Google AI Studio (começa com AIza...)
-              </Text>
-              . Ela ficará salva com segurança apenas no seu aparelho.
+                Google AI Studio (aistudio.google.com — começa com AIza...)
+              </Text>{' '}
+              ou Vertex AI (`AQ...`). O app descobre automaticamente o modelo disponível na sua conta para evitar erro 404.
             </Text>
 
             <TextInput
@@ -1167,32 +1478,62 @@ export default function ScannerScreen() {
                 borderRadius: 12,
                 paddingHorizontal: 14,
                 paddingVertical: 12,
-                fontSize: 14,
+                fontSize: 13,
                 fontFamily: 'SpaceGrotesk_500Medium',
                 color: '#0F172A',
-                marginBottom: 16,
+                marginBottom: 12,
               }}
             />
 
+            {keyTestFeedback && (
+              <View
+                style={{
+                  backgroundColor: keyTestFeedback.ok ? '#ECFDF5' : '#FEF2F2',
+                  borderWidth: 1,
+                  borderColor: keyTestFeedback.ok ? '#A7F3D0' : '#FECACA',
+                  borderRadius: 12,
+                  padding: 10,
+                  marginBottom: 12,
+                }}
+              >
+                <Text
+                  style={{
+                    color: keyTestFeedback.ok ? '#065F46' : '#991B1B',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_600SemiBold',
+                  }}
+                >
+                  {keyTestFeedback.message}
+                </Text>
+              </View>
+            )}
+
             <TouchableOpacity
               activeOpacity={0.8}
-              onPress={handleSaveApiKey}
+              disabled={isTestingKey}
+              onPress={handleSaveAndTestApiKey}
               style={{
                 backgroundColor: '#7C3AED',
                 paddingVertical: 14,
                 borderRadius: 14,
                 alignItems: 'center',
+                justifyContent: 'center',
+                flexDirection: 'row',
               }}
             >
-              <Text
-                style={{
-                  color: '#FFFFFF',
-                  fontSize: 15,
-                  fontFamily: 'SpaceGrotesk_700Bold',
-                }}
-              >
-                Salvar Chave no Aparelho
-              </Text>
+              {isTestingKey ? (
+                <ActivityIndicator size="small" color="#FFFFFF" />
+              ) : (
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                  }}
+                >
+                  Salvar e Testar Conexão da Chave
+                </Text>
+              )}
             </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>

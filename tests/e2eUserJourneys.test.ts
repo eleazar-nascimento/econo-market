@@ -172,6 +172,7 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
           'mode-photo',
           'btn-enable-camera',
           'btn-open-api-key-modal',
+          'btn-open-captcha-modal',
           'btn-simulate-nfce',
           'btn-capture-photo',
           'btn-pick-gallery',
