@@ -160,6 +160,81 @@ describe('shoppingStore - Gerenciamento Multi-Meses, Comprovantes e Lista', () =
     assert.ok(restored.purchases.length >= 5);
     assert.ok(restored.trackedProducts.length >= 6);
   });
+
+  it('permite selecionar o mês de destino ao subir nota fiscal (criando novos meses mesmo após limpar a base)', () => {
+    useShoppingStore.getState().resetAllData();
+
+    // Seleciona Outubro / 2026 (2026-10) como mês de destino no scanner
+    useShoppingStore.getState().setTargetScanMonthId('2026-10');
+    assert.equal(useShoppingStore.getState().targetScanMonthId, '2026-10');
+
+    // Sobe uma nota em Outubro / 2026 (2026-10)
+    useShoppingStore.getState().importScannedInvoice(
+      {
+        storeName: 'Supermercados BH',
+        date: '2026-10-31',
+        totalAmount: 168.68,
+        origin: 'qr_nfce',
+        items: [
+          {
+            id: 'bh-1',
+            name: 'File Peito Frango Sadia 1kg',
+            quantity: 2,
+            unit: 'un',
+            unitPrice: 21.9,
+            totalPrice: 43.8,
+          },
+        ],
+      },
+      '2026-10'
+    );
+
+    const afterOct = useShoppingStore.getState();
+    assert.equal(afterOct.selectedMonthId, '2026-10');
+    const octMonth = afterOct.months.find((m) => m.id === '2026-10');
+    assert.ok(octMonth, 'O mês Outubro / 2026 (2026-10) deve ser criado automaticamente');
+    assert.equal(octMonth.label, 'Outubro / 2026');
+    assert.equal(octMonth.totalAmount, 168.68);
+
+    // Agora sobe uma segunda nota em Setembro / 2026 (2026-09) para comparar preços entre meses
+    useShoppingStore.getState().importScannedInvoice(
+      {
+        storeName: 'Supermercados BH',
+        date: '2026-09-25',
+        totalAmount: 39.8,
+        origin: 'ocr_photo',
+        items: [
+          {
+            id: 'bh-sep-1',
+            name: 'File Peito Frango Sadia 1kg',
+            quantity: 2,
+            unit: 'un',
+            unitPrice: 19.9,
+            totalPrice: 39.8,
+          },
+        ],
+      },
+      '2026-09'
+    );
+
+    const afterSep = useShoppingStore.getState();
+    const sepMonth = afterSep.months.find((m) => m.id === '2026-09');
+    assert.ok(sepMonth, 'O mês Setembro / 2026 (2026-09) deve ser criado automaticamente');
+    assert.equal(sepMonth.totalAmount, 39.8);
+
+    // Verifica que o produto rastreado possui histórico ordenado cronologicamente (Set/26 -> Out/26)
+    const frango = afterSep.trackedProducts.find((tp) =>
+      tp.name.includes('File Peito Frango')
+    );
+    assert.ok(frango);
+    assert.equal(frango.history.length, 2);
+    assert.equal(frango.history[0].monthId, '2026-09');
+    assert.equal(frango.history[0].price, 19.9);
+    assert.equal(frango.history[1].monthId, '2026-10');
+    assert.equal(frango.history[1].price, 21.9);
+
+    useShoppingStore.getState().restoreDemoData();
+  });
 });
 
 

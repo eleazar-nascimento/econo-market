@@ -16,19 +16,39 @@ import {
   Barcode,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
-import { useShoppingStore } from '../src/store/shoppingStore';
+import {
+  useShoppingStore,
+  AVAILABLE_TARGET_MONTHS,
+  getMonthMetadata,
+} from '../src/store/shoppingStore';
 import {
   ScannedInvoiceResult,
   ScannedInvoiceItem,
 } from '../src/services/nfceParser';
 import { PriceBadge } from '../src/components/PriceBadge';
 import { formatCurrencyBRL } from '../src/services/pricingService';
-import { triggerSuccessHaptic } from '../src/utils/haptics';
+import {
+  triggerSuccessHaptic,
+  triggerSelectionHaptic,
+} from '../src/utils/haptics';
+
+function extractYearMonthFromDate(dateStr?: string): string | undefined {
+  if (!dateStr) return undefined;
+  const isoMatch = dateStr.match(/^(20\d{2})-(\d{2})/);
+  if (isoMatch) return `${isoMatch[1]}-${isoMatch[2]}`;
+  const brMatch = dateStr.match(/(\d{2})\/(\d{2})\/(20\d{2})/);
+  if (brMatch) return `${brMatch[3]}-${brMatch[2]}`;
+  return undefined;
+}
 
 export default function ScanReviewScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{ data?: string }>();
-  const { importScannedInvoice } = useShoppingStore();
+  const {
+    importScannedInvoice,
+    targetScanMonthId,
+    setTargetScanMonthId,
+  } = useShoppingStore();
 
   const initialData: ScannedInvoiceResult = params.data
     ? JSON.parse(params.data)
@@ -40,10 +60,19 @@ export default function ScanReviewScreen() {
         items: [],
       };
 
+  const detectedInvoiceMonthId = extractYearMonthFromDate(initialData.date);
+
   const [items, setItems] = useState<ScannedInvoiceItem[]>(initialData.items);
   const [storeName] = useState(initialData.storeName);
   const [date] = useState(initialData.date);
+  const [selectedTargetMonthId, setSelectedTargetMonthId] = useState<string>(
+    initialData.targetMonthId ||
+      detectedInvoiceMonthId ||
+      targetScanMonthId ||
+      '2026-11'
+  );
 
+  const targetMonthMeta = getMonthMetadata(selectedTargetMonthId);
   const calculatedTotal = items.reduce((acc, i) => acc + i.totalPrice, 0);
 
   const handleRemoveItem = (id: string) => {
@@ -52,18 +81,23 @@ export default function ScanReviewScreen() {
 
   const handleConfirmAndSave = () => {
     triggerSuccessHaptic();
-    importScannedInvoice({
-      ...initialData,
-      items,
-      totalAmount: calculatedTotal,
-    });
+    setTargetScanMonthId(selectedTargetMonthId);
+    importScannedInvoice(
+      {
+        ...initialData,
+        targetMonthId: selectedTargetMonthId,
+        items,
+        totalAmount: calculatedTotal,
+      },
+      selectedTargetMonthId
+    );
 
     Alert.alert(
-      'Compra Registrada com Sucesso! 🎉',
-      `${items.length} produtos foram adicionados e o seu comparativo de preços já foi recalculado.`,
+      `Salvo em ${targetMonthMeta.label}! 🎉`,
+      `${items.length} produtos foram registrados em ${targetMonthMeta.label} e o comparativo entre meses já foi atualizado.`,
       [
         {
-          text: 'Ver Minha Lista',
+          text: `Ver ${targetMonthMeta.shortLabel}/${String(targetMonthMeta.year).slice(-2)}`,
           onPress: () => router.replace('/(tabs)'),
         },
       ]
@@ -274,10 +308,133 @@ export default function ScanReviewScreen() {
                 flex: 1,
               }}
             >
-              {items.length} itens detectados e prontos para alimentar a base de
-              preços do mês!
+              {items.length} itens detectados para registrar em{' '}
+              {targetMonthMeta.label}!
             </Text>
           </View>
+        </View>
+
+        {/* Seletor de Mês de Destino da Nota Fiscal */}
+        <View
+          testID="month-selector-review"
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            borderRadius: 16,
+            padding: 14,
+            marginBottom: 16,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 8,
+            }}
+          >
+            <View style={{ flexDirection: 'row', alignItems: 'center', flex: 1 }}>
+              <Calendar size={16} color="#059669" />
+              <Text
+                numberOfLines={1}
+                style={{
+                  color: '#0F172A',
+                  fontSize: 13,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 6,
+                  flex: 1,
+                }}
+              >
+                Mês de Destino da Nota:
+              </Text>
+            </View>
+            <View
+              style={{
+                backgroundColor: '#ECFDF5',
+                borderWidth: 1,
+                borderColor: '#A7F3D0',
+                paddingHorizontal: 10,
+                paddingVertical: 3,
+                borderRadius: 999,
+              }}
+            >
+              <Text
+                style={{
+                  color: '#047857',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                }}
+              >
+                {targetMonthMeta.label}
+              </Text>
+            </View>
+          </View>
+
+          <Text
+            style={{
+              color: '#64748B',
+              fontSize: 11,
+              fontFamily: 'SpaceGrotesk_400Regular',
+              marginBottom: 10,
+            }}
+          >
+            Escolha em qual mês esta compra deve entrar para comparar preços e histórico:
+          </Text>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 8 }}
+          >
+            {AVAILABLE_TARGET_MONTHS.map((m) => {
+              const isSelected = m.id === selectedTargetMonthId;
+              const isDetectedFromNote = m.id === detectedInvoiceMonthId;
+              const isCurrent = m.id === '2026-11';
+
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  testID={`select-target-month-${m.id}`}
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setSelectedTargetMonthId(m.id);
+                    setTargetScanMonthId(m.id);
+                  }}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 8,
+                    borderRadius: 12,
+                    borderWidth: 1.5,
+                    backgroundColor: isSelected ? '#059669' : '#F8FAFC',
+                    borderColor: isSelected
+                      ? '#059669'
+                      : isDetectedFromNote
+                      ? '#10B981'
+                      : '#E2E8F0',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      color: isSelected ? '#FFFFFF' : '#334155',
+                    }}
+                  >
+                    {m.shortLabel}/{String(m.year).slice(-2)}
+                    {isDetectedFromNote
+                      ? ' (Data da Nota)'
+                      : isCurrent
+                      ? ' (Atual)'
+                      : ''}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
 
         <Text
@@ -391,6 +548,7 @@ export default function ScanReviewScreen() {
         }}
       >
         <TouchableOpacity
+          testID="btn-save-scan-review"
           activeOpacity={0.8}
           onPress={handleConfirmAndSave}
           style={{
@@ -414,7 +572,8 @@ export default function ScanReviewScreen() {
               marginLeft: 8,
             }}
           >
-            Salvar Compra e Atualizar Preços
+            Salvar em {targetMonthMeta.label} •{' '}
+            {formatCurrencyBRL(calculatedTotal)}
           </Text>
         </TouchableOpacity>
       </View>

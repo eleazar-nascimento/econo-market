@@ -33,8 +33,13 @@ import {
   ExternalLink,
   ClipboardPaste,
   ShieldCheck,
+  Calendar,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
+import {
+  useShoppingStore,
+  AVAILABLE_TARGET_MONTHS,
+} from '../../src/store/shoppingStore';
 import {
   parseNfceQrCode,
   validateReceiptQrCode,
@@ -56,12 +61,19 @@ import {
   triggerSuccessHaptic,
   triggerSelectionHaptic,
 } from '../../src/utils/haptics';
+import {
+  PUBLIC_NFC_TEST_QR_URL,
+  PUBLIC_NFC_TEST_ACCESS_KEY,
+  PUBLIC_NFC_TEST_SEFAZ_TEXT,
+  PUBLIC_NFC_JPEG_BASE64,
+} from '../../src/services/publicNfcTestAsset';
 
 type ScanMode = 'qr' | 'photo';
 
 export default function ScannerScreen() {
   const router = useRouter();
   const [permission, requestPermission] = useCameraPermissions();
+  const { targetScanMonthId, setTargetScanMonthId } = useShoppingStore();
 
   const [activeMode, setActiveMode] = useState<ScanMode>('qr');
   const [isCameraActive, setIsCameraActive] = useState<boolean>(true);
@@ -199,7 +211,9 @@ export default function ScannerScreen() {
             pendingCaptchaScan?.storeName ||
             'Supermercado NFC-e SEFAZ',
           date:
-            pendingCaptchaScan?.date || new Date().toISOString().split('T')[0],
+            (localPlainParsed as any).date ||
+            pendingCaptchaScan?.date ||
+            new Date().toISOString().split('T')[0],
           totalAmount:
             localPlainParsed.totalAmount || Math.round(sumItems * 100) / 100,
           accessKey:
@@ -217,7 +231,12 @@ export default function ScannerScreen() {
         triggerSuccessHaptic();
         router.push({
           pathname: '/scan-review',
-          params: { data: JSON.stringify(finalResult) },
+          params: {
+            data: JSON.stringify({
+              ...finalResult,
+              targetMonthId: targetScanMonthId,
+            }),
+          },
         });
         return;
       }
@@ -233,7 +252,12 @@ export default function ScannerScreen() {
       triggerSuccessHaptic();
       router.push({
         pathname: '/scan-review',
-        params: { data: JSON.stringify(aiResult) },
+        params: {
+          data: JSON.stringify({
+            ...aiResult,
+            targetMonthId: targetScanMonthId,
+          }),
+        },
       });
     } catch (err: any) {
       setIsExtractingPasted(false);
@@ -277,7 +301,12 @@ export default function ScannerScreen() {
         triggerSuccessHaptic();
         router.push({
           pathname: '/scan-review',
-          params: { data: JSON.stringify(result) },
+          params: {
+            data: JSON.stringify({
+              ...result,
+              targetMonthId: targetScanMonthId,
+            }),
+          },
         });
       } catch (err: any) {
         setIsProcessing(false);
@@ -288,7 +317,7 @@ export default function ScannerScreen() {
         );
       }
     },
-    [router]
+    [router, targetScanMonthId]
   );
 
   const handleBarcodeScanned = useCallback(
@@ -384,7 +413,12 @@ export default function ScannerScreen() {
 
       router.push({
         pathname: '/scan-review',
-        params: { data: JSON.stringify(result) },
+        params: {
+          data: JSON.stringify({
+            ...result,
+            targetMonthId: targetScanMonthId,
+          }),
+        },
       });
     } catch (err: any) {
       setIsProcessing(false);
@@ -427,7 +461,12 @@ export default function ScannerScreen() {
 
       router.push({
         pathname: '/scan-review',
-        params: { data: JSON.stringify(result) },
+        params: {
+          data: JSON.stringify({
+            ...result,
+            targetMonthId: targetScanMonthId,
+          }),
+        },
       });
     } catch (err: any) {
       setIsProcessing(false);
@@ -448,6 +487,69 @@ export default function ScannerScreen() {
       Alert.alert(
         'Não Foi Possível Ler a Imagem',
         err?.message || 'Falha ao analisar a imagem do cupom.'
+      );
+    }
+  };
+
+  /**
+   * Valida a imagem real public/nfc.jpeg (Supermercados BH - ES) via Gemini Vision no Simulador
+   * sem precisar gerar APK ou apontar câmera física.
+   */
+  const handleTestPublicNfcAi = async (mergeWithSefazQr = false) => {
+    try {
+      if (captchaModalOpen) {
+        setCaptchaModalOpen(false);
+      }
+      setIsProcessing(true);
+      setStatusMessage(
+        'Enviando public/nfc.jpeg (Supermercados BH - ES) ao Gemini 3.5 Flash...'
+      );
+
+      const result = await parseInvoicePhotoWithGemini(PUBLIC_NFC_JPEG_BASE64, {
+        allowDemoFallback: false,
+      });
+
+      const finalResult: ScannedInvoiceResult = mergeWithSefazQr
+        ? {
+            ...result,
+            accessKey: result.accessKey || PUBLIC_NFC_TEST_ACCESS_KEY,
+            ufSigla: pendingCaptchaScan?.ufSigla || 'ES',
+            cnpjFormatted:
+              pendingCaptchaScan?.cnpjFormatted || '04.641.376/0307-10',
+            origin: 'qr_nfce',
+            targetMonthId: targetScanMonthId,
+          }
+        : {
+            ...result,
+            targetMonthId: targetScanMonthId,
+          };
+
+      triggerSuccessHaptic();
+      setIsProcessing(false);
+
+      router.push({
+        pathname: '/scan-review',
+        params: { data: JSON.stringify(finalResult) },
+      });
+    } catch (err: any) {
+      setIsProcessing(false);
+      if (
+        err?.code === 'MISSING_API_KEY' ||
+        err?.code === 'INVALID_API_KEY'
+      ) {
+        Alert.alert('Configurar Chave Gemini IA', err.message, [
+          {
+            text: 'Configurar Chave Agora',
+            onPress: () => setApiKeyModalOpen(true),
+          },
+          { text: 'Depois', style: 'cancel' },
+        ]);
+        return;
+      }
+
+      Alert.alert(
+        'Falha ao Ler public/nfc.jpeg com IA',
+        err?.message || 'Erro ao comunicar com o Gemini Vision.'
       );
     }
   };
@@ -675,6 +777,94 @@ export default function ScannerScreen() {
               Foto com IA
             </Text>
           </TouchableOpacity>
+        </View>
+
+        {/* Seletor do Mês de Destino da Nota Fiscal */}
+        <View
+          testID="scanner-month-selector"
+          style={{
+            backgroundColor: '#FFFFFF',
+            borderRadius: 16,
+            paddingVertical: 10,
+            paddingHorizontal: 12,
+            borderWidth: 1,
+            borderColor: '#E2E8F0',
+            marginBottom: 10,
+          }}
+        >
+          <View
+            style={{
+              flexDirection: 'row',
+              alignItems: 'center',
+              justifyContent: 'space-between',
+              marginBottom: 7,
+              gap: 6,
+            }}
+          >
+            <View
+              style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}
+            >
+              <Calendar size={14} color="#059669" />
+              <Text
+                style={{
+                  color: '#0F172A',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                }}
+              >
+                Mês para subir a nota:
+              </Text>
+            </View>
+            <Text
+              style={{
+                color: '#059669',
+                fontSize: 11,
+                fontFamily: 'SpaceGrotesk_700Bold',
+              }}
+            >
+              {AVAILABLE_TARGET_MONTHS.find((m) => m.id === targetScanMonthId)
+                ?.label || 'Novembro / 2026'}
+            </Text>
+          </View>
+
+          <ScrollView
+            horizontal
+            showsHorizontalScrollIndicator={false}
+            contentContainerStyle={{ gap: 6 }}
+          >
+            {AVAILABLE_TARGET_MONTHS.map((m) => {
+              const isSelected = m.id === targetScanMonthId;
+              return (
+                <TouchableOpacity
+                  key={m.id}
+                  testID={`scanner-month-${m.id}`}
+                  activeOpacity={0.75}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setTargetScanMonthId(m.id);
+                  }}
+                  style={{
+                    paddingHorizontal: 11,
+                    paddingVertical: 6,
+                    borderRadius: 10,
+                    backgroundColor: isSelected ? '#059669' : '#F1F5F9',
+                    borderWidth: 1,
+                    borderColor: isSelected ? '#047857' : '#E2E8F0',
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: isSelected ? '#FFFFFF' : '#334155',
+                      fontSize: 11,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
+                    {m.shortLabel}/{String(m.year).slice(-2)}
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </ScrollView>
         </View>
 
         {/* Visor da Câmera Real */}
@@ -1029,6 +1219,37 @@ export default function ScannerScreen() {
         <View style={{ gap: 8, marginTop: 12 }}>
           {activeMode === 'qr' ? (
             <View style={{ gap: 8 }}>
+              {/* Botão Principal de Validação no Simulador com a Nota Real public/nfc.jpeg */}
+              <TouchableOpacity
+                testID="btn-test-public-nfc-sefaz"
+                activeOpacity={0.8}
+                disabled={isProcessing}
+                onPress={() => handleScanNfceQr(PUBLIC_NFC_TEST_QR_URL, false)}
+                style={{
+                  backgroundColor: '#059669',
+                  paddingVertical: 13,
+                  paddingHorizontal: 14,
+                  borderRadius: 14,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'row',
+                }}
+              >
+                <QrCode size={17} color="#FFFFFF" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Testar QR SEFAZ de public/nfc.jpeg (BH - ES)
+                </Text>
+              </TouchableOpacity>
+
               {/* Botão para abrir o Resolvedor de CAPTCHA / Colar Nota SEFAZ */}
               <TouchableOpacity
                 testID="btn-open-captcha-modal"
@@ -1071,7 +1292,7 @@ export default function ScannerScreen() {
                   backgroundColor: '#F8FAFC',
                   borderWidth: 1,
                   borderColor: '#CBD5E1',
-                  paddingVertical: 11,
+                  paddingVertical: 10,
                   paddingHorizontal: 14,
                   borderRadius: 14,
                   alignItems: 'center',
@@ -1095,7 +1316,37 @@ export default function ScannerScreen() {
               </TouchableOpacity>
             </View>
           ) : (
-            <View style={{ gap: 10 }}>
+            <View style={{ gap: 8 }}>
+              <TouchableOpacity
+                testID="btn-test-public-nfc-ai"
+                activeOpacity={0.8}
+                disabled={isProcessing}
+                onPress={() => handleTestPublicNfcAi(false)}
+                style={{
+                  backgroundColor: '#7C3AED',
+                  paddingVertical: 14,
+                  paddingHorizontal: 16,
+                  borderRadius: 16,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  flexDirection: 'row',
+                }}
+              >
+                <Sparkles size={18} color="#FFFFFF" />
+                <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 14,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Testar Foto IA com public/nfc.jpeg (Gemini Real)
+                </Text>
+              </TouchableOpacity>
+
               <TouchableOpacity
                 testID="btn-capture-photo"
                 activeOpacity={0.8}
@@ -1103,7 +1354,7 @@ export default function ScannerScreen() {
                 onPress={handleCapturePhotoWithCamera}
                 style={{
                   backgroundColor: '#059669',
-                  paddingVertical: 14,
+                  paddingVertical: 13,
                   paddingHorizontal: 16,
                   borderRadius: 16,
                   alignItems: 'center',
@@ -1117,7 +1368,7 @@ export default function ScannerScreen() {
                   adjustsFontSizeToFit
                   style={{
                     color: '#FFFFFF',
-                    fontSize: 15,
+                    fontSize: 14,
                     fontFamily: 'SpaceGrotesk_700Bold',
                     marginLeft: 8,
                   }}
@@ -1135,7 +1386,7 @@ export default function ScannerScreen() {
                   backgroundColor: '#FFFFFF',
                   borderWidth: 1,
                   borderColor: '#E2E8F0',
-                  paddingVertical: 12,
+                  paddingVertical: 11,
                   paddingHorizontal: 16,
                   borderRadius: 16,
                   alignItems: 'center',
@@ -1149,7 +1400,7 @@ export default function ScannerScreen() {
                   adjustsFontSizeToFit
                   style={{
                     color: '#334155',
-                    fontSize: 14,
+                    fontSize: 13,
                     fontFamily: 'SpaceGrotesk_700Bold',
                     marginLeft: 8,
                   }}
@@ -1263,7 +1514,7 @@ export default function ScannerScreen() {
                   marginBottom: 12,
                 }}
               >
-                Quando o site da SEFAZ exige confirmação de CAPTCHA anti-robô, siga estes 2 passos rápidos (não gasta créditos de IA):
+                Quando o site da SEFAZ exige confirmação de CAPTCHA anti-robô (Cloudflare Turnstile / reCAPTCHA), siga estes passos:
               </Text>
 
               {/* Passo 1: Abrir página oficial da SEFAZ no navegador */}
@@ -1278,7 +1529,7 @@ export default function ScannerScreen() {
                   flexDirection: 'row',
                   alignItems: 'center',
                   justifyContent: 'center',
-                  marginBottom: 14,
+                  marginBottom: 12,
                 }}
               >
                 <ExternalLink size={17} color="#FFFFFF" />
@@ -1297,21 +1548,57 @@ export default function ScannerScreen() {
               </TouchableOpacity>
 
               {/* Passo 2: Colar texto copiado da nota */}
-              <Text
+              <View
                 style={{
-                  color: '#0F172A',
-                  fontSize: 12,
-                  fontFamily: 'SpaceGrotesk_700Bold',
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
                   marginBottom: 6,
                 }}
               >
-                2. Cole abaixo o texto copiado da nota aberta na SEFAZ:
-              </Text>
+                <Text
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    flex: 1,
+                  }}
+                >
+                  2. Cole o texto copiado da nota SEFAZ:
+                </Text>
+
+                <TouchableOpacity
+                  testID="btn-fill-sefaz-captcha-text"
+                  activeOpacity={0.8}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setPastedSefazText(PUBLIC_NFC_TEST_SEFAZ_TEXT);
+                  }}
+                  style={{
+                    backgroundColor: '#ECFDF5',
+                    borderWidth: 1,
+                    borderColor: '#A7F3D0',
+                    paddingHorizontal: 8,
+                    paddingVertical: 4,
+                    borderRadius: 8,
+                  }}
+                >
+                  <Text
+                    style={{
+                      color: '#047857',
+                      fontSize: 11,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                    }}
+                  >
+                    Preencher c/ public/nfc.jpeg
+                  </Text>
+                </TouchableOpacity>
+              </View>
 
               <TextInput
                 value={pastedSefazText}
                 onChangeText={setPastedSefazText}
-                placeholder="Ex: ARROZ CAMIL 5KG (Código: 123) Qtde.: 1 UN: UN Vl. Unit.: 29,90 Vl. Total 29,90..."
+                placeholder="Ex: CHANT M AMEL 1L (Código: 7896096007688) Qtde.: 1 UN: TP Vl. Unit.: 25,98 Vl. Total 25,98..."
                 placeholderTextColor="#94A3B8"
                 multiline
                 numberOfLines={5}
@@ -1321,12 +1608,12 @@ export default function ScannerScreen() {
                   borderColor: '#CBD5E1',
                   borderRadius: 14,
                   padding: 12,
-                  minHeight: 105,
+                  minHeight: 100,
                   textAlignVertical: 'top',
                   fontSize: 12,
                   fontFamily: 'SpaceGrotesk_400Regular',
                   color: '#0F172A',
-                  marginBottom: 12,
+                  marginBottom: 10,
                 }}
               />
 
@@ -1364,11 +1651,9 @@ export default function ScannerScreen() {
               </TouchableOpacity>
 
               <TouchableOpacity
+                testID="btn-solve-captcha-with-ai"
                 activeOpacity={0.8}
-                onPress={() => {
-                  setCaptchaModalOpen(false);
-                  setActiveMode('photo');
-                }}
+                onPress={() => handleTestPublicNfcAi(true)}
                 style={{
                   backgroundColor: '#F3E8FF',
                   borderWidth: 1,
@@ -1380,8 +1665,10 @@ export default function ScannerScreen() {
                   justifyContent: 'center',
                 }}
               >
-                <CameraIcon size={16} color="#7C3AED" />
+                <Sparkles size={16} color="#7C3AED" />
                 <Text
+                  numberOfLines={1}
+                  adjustsFontSizeToFit
                   style={{
                     color: '#6D28D9',
                     fontSize: 13,
@@ -1389,7 +1676,7 @@ export default function ScannerScreen() {
                     marginLeft: 8,
                   }}
                 >
-                  Ou Fotografar Papel do Cupom com IA
+                  Ou Resolver Lendo public/nfc.jpeg com Gemini IA
                 </Text>
               </TouchableOpacity>
             </ScrollView>

@@ -178,106 +178,75 @@ async function resolveCandidateEndpoints(apiKey: string): Promise<string[]> {
   const encodedKey = encodeURIComponent(apiKey.trim());
   const endpoints: string[] = [];
 
-  // 1. Se for chave do Google AI Studio (AIza...), consulta a lista oficial de modelos ativos na conta
-  if (!apiKey.startsWith('AQ.')) {
-    try {
-      const controller = new AbortController();
-      const t = setTimeout(() => controller.abort(), 4000);
-      const listResp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models?key=${encodedKey}`,
-        { signal: controller.signal }
-      );
-      clearTimeout(t);
+  // Ordem de prioridade validada em produção: modelos 3.x ativos (evita erro 404 "no longer available to new users" do 2.5/2.0)
+  const preferredOrder = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.1-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-3.6-flash',
+    'gemini-3.7-flash',
+    'gemini-3.8-flash',
+    'gemini-flash-lite-latest',
+    'gemini-flash-latest',
+    'gemini-2.5-flash',
+  ];
 
-      if (listResp.ok) {
-        const listData = await listResp.json();
-        const availableModels: string[] = (listData?.models || [])
-          .filter(
-            (m: any) =>
-              Array.isArray(m.supportedGenerationMethods) &&
-              m.supportedGenerationMethods.includes('generateContent') &&
-              String(m.name || '').includes('gemini')
-          )
-          .map((m: any) => String(m.name).replace(/^models\//, ''));
+  // 1. Consulta a lista oficial de modelos ativos na conta (funciona tanto para AIza... quanto para AQ.... no Generative Language API)
+  try {
+    const controller = new AbortController();
+    const t = setTimeout(() => controller.abort(), 3500);
+    const listResp = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodedKey}`,
+      { signal: controller.signal }
+    );
+    clearTimeout(t);
 
-        // Prioriza modelos flash 2.5 -> 2.0 -> 1.5 -> pro
-        const preferredOrder = [
-          'gemini-2.5-flash',
-          'gemini-2.0-flash',
-          'gemini-2.0-flash-001',
-          'gemini-1.5-flash-latest',
-          'gemini-1.5-flash',
-          'gemini-2.5-pro',
-          'gemini-1.5-pro',
-        ];
+    if (listResp.ok) {
+      const listData = await listResp.json();
+      const availableModels: string[] = (listData?.models || [])
+        .filter(
+          (m: any) =>
+            Array.isArray(m.supportedGenerationMethods) &&
+            m.supportedGenerationMethods.includes('generateContent') &&
+            String(m.name || '').includes('gemini') &&
+            !String(m.name || '').includes('tts') &&
+            !String(m.name || '').includes('image')
+        )
+        .map((m: any) => String(m.name).replace(/^models\//, ''));
 
-        for (const pref of preferredOrder) {
-          const found = availableModels.find(
-            (am) => am === pref || am.startsWith(pref)
+      for (const pref of preferredOrder) {
+        const found = availableModels.find((am) => am === pref);
+        if (found) {
+          endpoints.push(
+            `https://generativelanguage.googleapis.com/v1beta/models/${found}:generateContent?key=${encodedKey}`
           );
-          if (found) {
-            endpoints.push(
-              `https://generativelanguage.googleapis.com/v1beta/models/${found}:generateContent?key=${encodedKey}`
-            );
-          }
-        }
-
-        // Adiciona qualquer outro modelo Gemini suportado como fallback
-        for (const am of availableModels) {
-          const url = `https://generativelanguage.googleapis.com/v1beta/models/${am}:generateContent?key=${encodedKey}`;
-          if (!endpoints.includes(url)) {
-            endpoints.push(url);
-          }
-        }
-
-        if (endpoints.length > 0) {
-          return endpoints;
         }
       }
-    } catch {
-      // Prossegue para lista estática se a listagem falhar
+
+      if (endpoints.length > 0) {
+        return endpoints;
+      }
     }
+  } catch {
+    // Prossegue para lista estática se a listagem falhar
   }
 
-  // 2. Endpoints Vertex AI Express Mode (v1beta1 é o caminho oficial para chaves AQ.... sem project/location)
-  const vertexModels = [
-    'gemini-2.5-flash',
-    'gemini-2.0-flash-001',
-    'gemini-2.0-flash',
-    'gemini-1.5-flash-002',
-    'gemini-1.5-flash',
-  ];
-  const vertexV1Beta1 = vertexModels.map(
-    (m) =>
-      `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${m}:generateContent?key=${encodedKey}`
-  );
-  const vertexV1 = vertexModels.map(
-    (m) =>
-      `https://aiplatform.googleapis.com/v1/publishers/google/models/${m}:generateContent?key=${encodedKey}`
-  );
-
-  // 3. Endpoints Google AI Studio (v1beta e v1)
-  const studioModels = [
-    'gemini-2.5-flash',
-    'gemini-2.0-flash',
-    'gemini-2.0-flash-001',
-    'gemini-1.5-flash-latest',
-    'gemini-1.5-flash',
-  ];
-  const studioV1Beta = studioModels.map(
+  // 2. Fallback estático priorizando a família Gemini 3.x Flash no Generative Language API + Vertex AI Express Mode
+  const studioV1Beta = preferredOrder.map(
     (m) =>
       `https://generativelanguage.googleapis.com/v1beta/models/${m}:generateContent?key=${encodedKey}`
   );
-  const studioV1 = studioModels.map(
+  const vertexV1Beta1 = [
+    'gemini-3.5-flash-lite',
+    'gemini-3.5-flash',
+    'gemini-2.5-flash',
+    'gemini-2.0-flash-001',
+  ].map(
     (m) =>
-      `https://generativelanguage.googleapis.com/v1/models/${m}:generateContent?key=${encodedKey}`
+      `https://aiplatform.googleapis.com/v1beta1/publishers/google/models/${m}:generateContent?key=${encodedKey}`
   );
 
-  if (apiKey.startsWith('AQ.')) {
-    return [...vertexV1Beta1, ...vertexV1, ...studioV1Beta];
-  }
-
-  return [...studioV1Beta, ...studioV1, ...vertexV1Beta1];
+  return [...studioV1Beta, ...vertexV1Beta1];
 }
 
 /**

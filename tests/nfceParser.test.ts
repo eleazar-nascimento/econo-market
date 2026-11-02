@@ -7,6 +7,12 @@ import {
   parseSefazPlainText,
   validateReceiptQrCode,
 } from '../src/services/nfceParser.ts';
+import {
+  PUBLIC_NFC_TEST_QR_URL,
+  PUBLIC_NFC_TEST_ACCESS_KEY,
+  PUBLIC_NFC_TEST_SEFAZ_TEXT,
+  PUBLIC_NFC_JPEG_BASE64,
+} from '../src/services/publicNfcTestAsset.ts';
 
 describe('nfceParser - Extração de QR Code da Nota Fiscal (SEFAZ)', () => {
   it('deve extrair a chave de acesso de 44 dígitos de uma URL SEFAZ válida', async () => {
@@ -96,6 +102,36 @@ describe('nfceParser - Extração de QR Code da Nota Fiscal (SEFAZ)', () => {
     assert.equal(parsed.items[0].totalPrice, 28.74);
     assert.equal(parsed.items[1].name, 'CAFE PILAO TORRADO 500G');
     assert.equal(parsed.items[1].totalPrice, 37.8);
+  });
+
+  it('deve validar a nota real public/nfc.jpeg (Supermercados BH - ES) com 13 itens e R$ 168,68', () => {
+    // 1. Valida QR Code decodificado de public/nfc.jpeg
+    const qrValidation = validateReceiptQrCode(PUBLIC_NFC_TEST_QR_URL);
+    assert.equal(qrValidation.valid, true);
+    assert.equal(qrValidation.kind, 'nfce_url');
+    assert.equal(qrValidation.accessKey, PUBLIC_NFC_TEST_ACCESS_KEY);
+
+    const meta = decodeNfceAccessKey(PUBLIC_NFC_TEST_ACCESS_KEY);
+    assert.ok(meta);
+    assert.equal(meta.ufSigla, 'ES');
+    assert.equal(meta.cnpjFormatted, '04.641.376/0307-10');
+    assert.equal(meta.series, '8');
+    assert.equal(meta.invoiceNumber, '222891');
+
+    // 2. Valida extração dos 13 produtos reais de public/nfc.jpeg
+    const parsed = parseSefazPlainText(PUBLIC_NFC_TEST_SEFAZ_TEXT);
+    assert.equal(parsed.storeName, 'SUPERMERCADOS BH COM. DE ALIMENTOS S.A');
+    assert.equal(parsed.date, '2026-10-31');
+    assert.equal(parsed.accessKey, PUBLIC_NFC_TEST_ACCESS_KEY);
+    assert.equal(parsed.totalAmount, 168.68);
+    assert.equal(parsed.items.length, 13);
+    assert.equal(parsed.items[0].name, 'CHANT M AMEL 1L');
+    assert.equal(parsed.items[0].unitPrice, 25.98);
+    assert.equal(parsed.items[2].name, 'PA BOV MOIDA RESF');
+    assert.equal(parsed.items[2].quantity, 0.954);
+    assert.equal(parsed.items[2].unit, 'KG');
+    assert.equal(parsed.items[2].totalPrice, 38.06);
+    assert.ok(PUBLIC_NFC_JPEG_BASE64.length > 100000);
   });
 
   it('deve rejeitar códigos de barras 1D de produtos e QR Codes Pix durante leitura real da câmera', async () => {

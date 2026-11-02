@@ -26,6 +26,7 @@ export interface ScannedInvoiceResult {
   storeName: string;
   date: string;
   totalAmount: number;
+  targetMonthId?: string;
   accessKey?: string;
   rawQrData?: string;
   ufSigla?: string;
@@ -247,6 +248,7 @@ function parseBrDecimal(raw?: string, fallback = 0): number {
  */
 export function parseSefazPlainText(rawText: string): {
   storeName?: string;
+  date?: string;
   totalAmount?: number;
   accessKey?: string;
   items: ScannedInvoiceItem[];
@@ -263,11 +265,22 @@ export function parseSefazPlainText(rawText: string): {
   const items: ScannedInvoiceItem[] = [];
   let idx = 1;
 
-  // Extrai chave de 44 dígitos caso esteja no texto
-  const keyMatch = textWithNewlines.replace(/\D/g, ' ').match(/\b\d{44}\b/);
-  const accessKey = keyMatch ? keyMatch[0] : undefined;
+  // Extrai chave de 44 dígitos (contínua ou em 11 blocos de 4 dígitos)
+  const groupedKeyMatch = textWithNewlines.match(/(?:\d{4}[\s.-]+){10}\d{4}/);
+  const directKeyMatch = textWithNewlines.replace(/\D/g, ' ').match(/\b\d{44}\b/);
+  const accessKey = groupedKeyMatch
+    ? groupedKeyMatch[0].replace(/\D/g, '')
+    : directKeyMatch
+    ? directKeyMatch[0]
+    : undefined;
 
-  // Extrai possível nome da loja (linha acima de CNPJ:)
+  // Extrai data de emissão DD/MM/AAAA -> AAAA-MM-DD
+  const dateMatch = textWithNewlines.match(/\b(\d{2})\/(\d{2})\/(20\d{2})\b/);
+  const date = dateMatch
+    ? `${dateMatch[3]}-${dateMatch[2]}-${dateMatch[1]}`
+    : undefined;
+
+  // Extrai possível nome da loja (primeira linha válida acima de CNPJ:)
   let storeName: string | undefined;
   const lines = textWithNewlines
     .split(/\r?\n/)
@@ -276,11 +289,12 @@ export function parseSefazPlainText(rawText: string): {
 
   const cnpjLineIdx = lines.findIndex((l) => /CNPJ\s*:/i.test(l));
   if (cnpjLineIdx > 0) {
-    for (let i = cnpjLineIdx - 1; i >= 0; i--) {
+    // Prefere a primeira linha do cabeçalho (razão social no topo da nota) se não for título genérico
+    for (let i = 0; i < cnpjLineIdx; i++) {
       const candidate = lines[i];
       if (
         candidate.length >= 4 &&
-        !/DOCUMENTO AUXILIAR|NOTA FISCAL|CONSUMIDOR|DANFE|SECRETARIA|FAZENDA/i.test(
+        !/DOCUMENTO AUXILIAR|NOTA FISCAL|CONSUMIDOR|DANFE|SECRETARIA|FAZENDA|AV\s+|RUA\s+|RODOVIA\s+|^\d{5,8}\s*-/i.test(
           candidate
         )
       ) {
@@ -290,9 +304,11 @@ export function parseSefazPlainText(rawText: string): {
     }
   }
 
-  // Remove cabeçalho até o CNPJ para não contaminar o nome do primeiro produto
-  const bodyLines =
-    cnpjLineIdx >= 0 ? lines.slice(cnpjLineIdx + 1) : lines;
+  // Remove cabeçalho até o CNPJ e linhas de cabeçalho de tabela
+  const bodyLines = (cnpjLineIdx >= 0 ? lines.slice(cnpjLineIdx + 1) : lines).filter(
+    (l) =>
+      !/DOCUMENTO AUXILIAR|Cupom\s*:|^Cod\s+Descr/i.test(l)
+  );
   const flatText = bodyLines.join(' ');
   const danfeBlockRegex =
     /([A-Za-zÀ-ÿ0-9][A-Za-zÀ-ÿ0-9\s.,/&-]{2,80}?)\s*\(\s*C[oó]digo\s*:\s*([0-9A-Za-z-]+)\s*\)\s*Qtde\.?\s*:\s*([\d.,]+)\s*UN\.?\s*:\s*([A-Za-z]{1,6})\s*Vl\.?\s*Unit\.?\s*:\s*([\d.,]+)\s*(?:Vl\.?\s*Total|Valor\s*Total)?\s*:?\s*([\d.,]+)/gi;
@@ -301,6 +317,7 @@ export function parseSefazPlainText(rawText: string): {
   while ((m = danfeBlockRegex.exec(flatText)) !== null) {
     const rawName = m[1]
       .replace(/^.*?(?:Vl\.?\s*Total|Valor\s*Total)\s*:?\s*[\d.,]+\s+/i, '')
+      .replace(/^(?:\d{3,14})\s+/i, '')
       .replace(/^(?:[\d.,]+)\s+/i, '')
       .trim();
     const code = m[2].trim();
@@ -315,7 +332,7 @@ export function parseSefazPlainText(rawText: string): {
       items.push({
         id: `txt-${idx++}`,
         name: rawName,
-        barcode: code.length >= 8 ? code : undefined,
+        barcode: code.length >= 4 ? code : undefined,
         quantity: qty > 0 ? qty : 1,
         unit,
         unitPrice: unitPrice > 0 ? unitPrice : totalPrice,
@@ -324,23 +341,26 @@ export function parseSefazPlainText(rawText: string): {
     }
   }
 
-  // Padrão Alternativo (Cupom / Texto Tabular): "001 ARROZ CAMIL 5KG 2 UN X 29,90 59,80"
+  // Padrão Alternativo (Cupom / Texto Tabular impresso como Supermercados BH):
+  // Ex: "7896096007688 CHANT M AMEL 1L 1 TP x 25,98 25,98" ou "1526 PA BOV MOIDA RESF 0,954 kg x 39,90 38,06"
   if (items.length === 0) {
     const lineItemRegex =
-      /^(?:\d{1,3}\s+)?(?:\d{7,14}\s+)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s.,/-]{2,55}?)\s+(\d+(?:[.,]\d{1,3})?)\s*(UN|KG|LT|PC|CX)\s*[xX*]?\s*(?:R\$\s*)?(\d+(?:[.,]\d{2}))\s+(?:R\$\s*)?(\d+(?:[.,]\d{2}))$/i;
+      /^(?:\d{1,3}\s+)?(\d{3,14}\s+)?([A-Za-zÀ-ÿ][A-Za-zÀ-ÿ0-9\s.,/-]{2,55}?)\s+(\d+(?:[.,]\d{1,3})?)\s*(UN|KG|LT|TP|PT|FR|VD|PC|CX|BD|SC|DZ|FD|GL|ML|GR|G)\s*[xX*]?\s*(?:R\$\s*)?(\d+(?:[.,]\d{2}))\s+(?:R\$\s*)?(\d+(?:[.,]\d{2}))$/i;
 
     for (const line of lines) {
       const lm = line.match(lineItemRegex);
       if (lm) {
-        const name = lm[1].trim();
-        const qty = parseBrDecimal(lm[2], 1);
-        const unit = lm[3].toUpperCase() === 'KG' ? 'KG' : 'UN';
-        const unitPrice = parseBrDecimal(lm[4], 0);
-        const totalPrice = parseBrDecimal(lm[5], 0);
+        const barcode = lm[1] ? lm[1].trim() : undefined;
+        const name = lm[2].trim();
+        const qty = parseBrDecimal(lm[3], 1);
+        const unit = lm[4].toUpperCase() === 'KG' ? 'KG' : 'UN';
+        const unitPrice = parseBrDecimal(lm[5], 0);
+        const totalPrice = parseBrDecimal(lm[6], 0);
         if (name && totalPrice > 0) {
           items.push({
             id: `tab-${idx++}`,
             name,
+            barcode,
             quantity: qty,
             unit,
             unitPrice,
@@ -352,7 +372,7 @@ export function parseSefazPlainText(rawText: string): {
   }
 
   const totalMatch = flatText.match(
-    /(?:Valor\s+a\s+pagar|Valor\s+Total\s+da\s+Nota|Total\s+R\$)\s*(?:R\$)?\s*:?\s*([\d.,]{3,12})/i
+    /(?:Valor\s+a\s+pagar|Valor\s+Total\s+da\s+Nota|VALOR\s+TOTAL\s+R\$|Total\s+R\$)\s*(?:R\$)?\s*:?\s*([\d.,]{3,12})/i
   );
   const totalAmount = totalMatch
     ? parseBrDecimal(totalMatch[1], 0)
@@ -360,6 +380,7 @@ export function parseSefazPlainText(rawText: string): {
 
   return {
     storeName,
+    date,
     totalAmount: totalAmount && totalAmount > 0 ? totalAmount : undefined,
     accessKey,
     items,

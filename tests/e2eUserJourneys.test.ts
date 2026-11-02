@@ -170,13 +170,22 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
         testIds: [
           'mode-qr',
           'mode-photo',
+          'scanner-month-selector',
           'btn-enable-camera',
           'btn-open-api-key-modal',
           'btn-open-captcha-modal',
+          'btn-test-public-nfc-sefaz',
+          'btn-test-public-nfc-ai',
+          'btn-fill-sefaz-captcha-text',
+          'btn-solve-captcha-with-ai',
           'btn-simulate-nfce',
           'btn-capture-photo',
           'btn-pick-gallery',
         ],
+      },
+      {
+        file: 'app/scan-review.tsx',
+        testIds: ['month-selector-review', 'btn-save-scan-review'],
       },
       {
         file: 'app/(tabs)/history.tsx',
