@@ -1,6 +1,13 @@
 appId: com.economarket.app
 ---
 - launchApp
+- runFlow:
+    when:
+      visible:
+        id: "btn-skip-onboarding"
+    commands:
+      - tapOn:
+          id: "btn-skip-onboarding"
 - tapOn: "Histórico"
 - assertVisible: "Evolução & Histórico"
 - assertVisible: "Evolução dos Últimos 6 Meses"

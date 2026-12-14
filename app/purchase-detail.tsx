@@ -21,6 +21,7 @@ import { useRouter } from 'expo-router';
 import { useShoppingStore } from '../src/store/shoppingStore';
 import { formatCurrencyBRL } from '../src/services/pricingService';
 import { PriceBadge } from '../src/components/PriceBadge';
+import Animated, { FadeInDown } from 'react-native-reanimated';
 import { triggerSuccessHaptic } from '../src/utils/haptics';
 
 export default function PurchaseDetailScreen() {
@@ -369,9 +370,10 @@ export default function PurchaseDetailScreen() {
 
         {/* Lista de Itens */}
         <View style={{ gap: 10 }}>
-          {selectedPurchase.items.map((item) => (
-            <View
+          {selectedPurchase.items.map((item, idx) => (
+            <Animated.View
               key={item.id}
+              entering={FadeInDown.delay(Math.min(idx * 40, 400)).duration(260)}
               style={{
                 backgroundColor: '#FFFFFF',
                 borderWidth: 1,
@@ -444,7 +446,7 @@ export default function PurchaseDetailScreen() {
                   {formatCurrencyBRL(item.totalPrice)}
                 </Text>
               </View>
-            </View>
+            </Animated.View>
           ))}
         </View>
       </ScrollView>

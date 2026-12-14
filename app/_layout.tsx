@@ -42,13 +42,34 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: '#F8FAFC' },
+            animation: 'fade_from_bottom',
+            animationDuration: 260,
           }}
         >
-          <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+          <Stack.Screen
+            name="index"
+            options={{ headerShown: false, animation: 'fade' }}
+          />
+          <Stack.Screen
+            name="onboarding"
+            options={{
+              headerShown: false,
+              animation: 'fade',
+              gestureEnabled: false,
+            }}
+          />
+          <Stack.Screen
+            name="(tabs)"
+            options={{
+              headerShown: false,
+              animation: 'fade_from_bottom',
+            }}
+          />
           <Stack.Screen
             name="scan-review"
             options={{
               presentation: 'modal',
+              animation: 'slide_from_bottom',
               headerShown: false,
             }}
           />
@@ -56,6 +77,7 @@ export default function RootLayout() {
             name="purchase-detail"
             options={{
               presentation: 'modal',
+              animation: 'slide_from_bottom',
               headerShown: false,
             }}
           />

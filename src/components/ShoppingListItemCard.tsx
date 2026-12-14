@@ -1,9 +1,23 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
+import Animated, {
+  FadeInDown,
+  FadeOutUp,
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { Check, Trash2 } from 'lucide-react-native';
 import { PriceBadge } from './PriceBadge';
 import { formatCurrencyBRL } from '../services/pricingService';
 import { triggerSelectionHaptic } from '../utils/haptics';
+import {
+  AnimatedPressable,
+  LAYOUT_SPRING,
+  MOTION_SPRING_SNAPPY,
+} from './motion/MotionPrimitives';
 
 export interface ShoppingItemUI {
   id: string;
@@ -30,6 +44,19 @@ export function ShoppingListItemCard({
   onPress,
 }: ShoppingListItemCardProps) {
   const itemTotal = item.quantity * item.price;
+  const checkScale = useSharedValue(1);
+
+  useEffect(() => {
+    checkScale.value = withSequence(
+      withTiming(0.8, { duration: 75 }),
+      withSpring(item.isChecked ? 1.15 : 1, MOTION_SPRING_SNAPPY),
+      withSpring(1, MOTION_SPRING_SNAPPY)
+    );
+  }, [item.isChecked, checkScale]);
+
+  const checkAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: checkScale.value }],
+  }));
 
   const handleToggle = () => {
     triggerSelectionHaptic();
@@ -37,23 +64,28 @@ export function ShoppingListItemCard({
   };
 
   return (
-    <TouchableOpacity
-      activeOpacity={0.7}
-      onPress={() => onPress?.(item.id)}
-      style={{
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        paddingVertical: 12,
-        paddingHorizontal: 12,
-        marginBottom: 10,
-        borderRadius: 16,
-        borderWidth: 1,
-        backgroundColor: item.isChecked ? '#F8FAFC' : '#FFFFFF',
-        borderColor: '#E2E8F0',
-        opacity: item.isChecked ? 0.68 : 1,
-      }}
+    <Animated.View
+      layout={LAYOUT_SPRING}
+      entering={FadeInDown.duration(220)}
+      exiting={FadeOutUp.duration(170)}
     >
+      <AnimatedPressable
+        scaleTo={0.98}
+        onPress={() => onPress?.(item.id)}
+        style={{
+          flexDirection: 'row',
+          alignItems: 'center',
+          justifyContent: 'space-between',
+          paddingVertical: 12,
+          paddingHorizontal: 12,
+          marginBottom: 10,
+          borderRadius: 16,
+          borderWidth: 1,
+          backgroundColor: item.isChecked ? '#F8FAFC' : '#FFFFFF',
+          borderColor: '#E2E8F0',
+          opacity: item.isChecked ? 0.68 : 1,
+        }}
+      >
       {/* Bloco Esquerdo: Checkbox + Nome e Metadados */}
       <View
         style={{
@@ -63,25 +95,31 @@ export function ShoppingListItemCard({
           marginRight: 10,
         }}
       >
-        {/* Checkbox Ergonômico */}
+        {/* Checkbox Ergonômico com Bounce */}
         <TouchableOpacity
-          activeOpacity={0.6}
+          activeOpacity={0.7}
           onPress={handleToggle}
           hitSlop={{ top: 8, bottom: 8, left: 8, right: 8 }}
-          style={{
-            width: 26,
-            height: 26,
-            borderRadius: 8,
-            alignItems: 'center',
-            justifyContent: 'center',
-            marginRight: 10,
-            marginTop: 2,
-            borderWidth: 1.5,
-            backgroundColor: item.isChecked ? '#059669' : '#F1F5F9',
-            borderColor: item.isChecked ? '#059669' : '#CBD5E1',
-          }}
         >
-          {item.isChecked && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
+          <Animated.View
+            style={[
+              {
+                width: 26,
+                height: 26,
+                borderRadius: 8,
+                alignItems: 'center',
+                justifyContent: 'center',
+                marginRight: 10,
+                marginTop: 2,
+                borderWidth: 1.5,
+                backgroundColor: item.isChecked ? '#059669' : '#F1F5F9',
+                borderColor: item.isChecked ? '#059669' : '#CBD5E1',
+              },
+              checkAnimatedStyle,
+            ]}
+          >
+            {item.isChecked && <Check size={15} color="#FFFFFF" strokeWidth={3} />}
+          </Animated.View>
         </TouchableOpacity>
 
         {/* Detalhes do Produto: Linha 1 = Nome | Linha 2 = Qtd x Preço + Badge */}
@@ -175,6 +213,7 @@ export function ShoppingListItemCard({
           </TouchableOpacity>
         )}
       </View>
-    </TouchableOpacity>
+      </AnimatedPressable>
+    </Animated.View>
   );
 }

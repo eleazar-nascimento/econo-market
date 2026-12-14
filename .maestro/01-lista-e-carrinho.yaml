@@ -1,6 +1,13 @@
 appId: com.economarket.app
 ---
 - launchApp
+- runFlow:
+    when:
+      visible:
+        id: "btn-skip-onboarding"
+    commands:
+      - tapOn:
+          id: "btn-skip-onboarding"
 - assertVisible: "Novembro / 2026"
 - assertVisible: "Itens no Carrinho"
 

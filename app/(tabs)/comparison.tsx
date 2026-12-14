@@ -14,6 +14,10 @@ import { useShoppingStore } from '../../src/store/shoppingStore';
 import { MonthComparisonBanner } from '../../src/components/MonthComparisonBanner';
 import { formatCurrencyBRL } from '../../src/services/pricingService';
 import { triggerSelectionHaptic } from '../../src/utils/haptics';
+import {
+  ScreenTransition,
+  StaggeredReveal,
+} from '../../src/components/motion/MotionPrimitives';
 
 type FilterType = 'all' | 'cheaper' | 'expensive' | 'stable';
 
@@ -220,6 +224,7 @@ export default function ComparisonScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 40 }}
       >
+        <ScreenTransition transitionKey={`${comparisonMonthAId}-${comparisonMonthBId}`}>
         {/* Banner Geral do Carrinho Comparando os 2 Meses Escolhidos */}
         <MonthComparisonBanner
           currentTotal={totalA}
@@ -500,9 +505,12 @@ export default function ComparisonScreen() {
           </View>
         ) : (
           <View style={{ gap: 10 }}>
-            {filteredItems.map((item) => (
+            {filteredItems.map((item, idx) => (
+              <StaggeredReveal
+                key={`${item.id}-${activeFilter}-${comparisonMonthBId}`}
+                index={idx}
+              >
               <View
-                key={item.id}
                 style={{
                   backgroundColor: '#FFFFFF',
                   borderWidth: 1,
@@ -757,9 +765,11 @@ export default function ComparisonScreen() {
                   </View>
                 </View>
               </View>
+              </StaggeredReveal>
             ))}
           </View>
         )}
+        </ScreenTransition>
       </ScrollView>
     </SafeAreaView>
   );

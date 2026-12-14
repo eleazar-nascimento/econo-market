@@ -32,6 +32,11 @@ import { useShoppingStore, HistoricalPurchase } from '../../src/store/shoppingSt
 import { formatCurrencyBRL } from '../../src/services/pricingService';
 import { PriceBadge } from '../../src/components/PriceBadge';
 import { triggerSelectionHaptic, triggerSuccessHaptic } from '../../src/utils/haptics';
+import {
+  AnimatedChartBar,
+  ScreenTransition,
+  StaggeredReveal,
+} from '../../src/components/motion/MotionPrimitives';
 
 type TabView = 'dashboard' | 'receipts';
 
@@ -305,6 +310,7 @@ export default function HistoryScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 60 }}
       >
+        <ScreenTransition transitionKey={activeTab}>
         {activeTab === 'dashboard' ? (
           /* ================= ABA 1: DASHBOARD ANALÍTICO ================= */
           <View>
@@ -389,7 +395,7 @@ export default function HistoryScreen() {
                   borderBottomColor: '#F1F5F9',
                 }}
               >
-                {chronologicalMonths.map((m) => {
+                {chronologicalMonths.map((m, barIdx) => {
                   const isSelected = m.id === activeChartMonth?.id;
                   const barHeight = Math.max(
                     18,
@@ -435,21 +441,19 @@ export default function HistoryScreen() {
                         <View style={{ height: 20 }} />
                       )}
 
-                      {/* A Barra */}
-                      <View
-                        style={{
-                          height: barHeight,
-                          width: '68%',
-                          maxWidth: 32,
-                          minWidth: 18,
-                          borderTopLeftRadius: 8,
-                          borderTopRightRadius: 8,
-                          backgroundColor: isSelected
+                      {/* A Barra (cresce da base com mola escalonada) */}
+                      <AnimatedChartBar
+                        targetHeight={barHeight}
+                        delay={barIdx * 55}
+                        width={24}
+                        isSelected={isSelected}
+                        color={
+                          isSelected
                             ? '#059669'
                             : isLowest
                             ? '#6EE7B7'
-                            : '#E2E8F0',
-                        }}
+                            : '#E2E8F0'
+                        }
                       />
 
                       {/* Nome do Mês */}
@@ -1087,9 +1091,9 @@ export default function HistoryScreen() {
                   </Text>
                 </View>
               ) : (
-                filteredPurchases.map((entry) => (
+                filteredPurchases.map((entry, entryIdx) => (
+                  <StaggeredReveal key={entry.id} index={entryIdx}>
                   <TouchableOpacity
-                    key={entry.id}
                     testID={`receipt-card-${entry.id}`}
                     activeOpacity={0.7}
                     onPress={() => handleOpenPurchase(entry)}
@@ -1203,11 +1207,13 @@ export default function HistoryScreen() {
                       </View>
                     </View>
                   </TouchableOpacity>
+                  </StaggeredReveal>
                 ))
               )}
             </View>
           </View>
         )}
+        </ScreenTransition>
       </ScrollView>
 
       {/* Modal Completo de Detalhes do Comprovante */}

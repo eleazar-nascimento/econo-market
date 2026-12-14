@@ -27,6 +27,8 @@ import {
   ScannedInvoiceItem,
 } from '../src/services/nfceParser';
 import { PriceBadge } from '../src/components/PriceBadge';
+import Animated, { FadeInDown, FadeOutLeft } from 'react-native-reanimated';
+import { LAYOUT_SPRING } from '../src/components/motion/MotionPrimitives';
 import { formatCurrencyBRL } from '../src/services/pricingService';
 import {
   triggerSuccessHaptic,
@@ -451,9 +453,12 @@ export default function ScanReviewScreen() {
 
         {/* Lista de Itens Encontrados */}
         <View style={{ gap: 10 }}>
-          {items.map((item) => (
-            <View
+          {items.map((item, idx) => (
+            <Animated.View
               key={item.id}
+              entering={FadeInDown.delay(Math.min(idx * 40, 400)).duration(260)}
+              exiting={FadeOutLeft.duration(200)}
+              layout={LAYOUT_SPRING}
               style={{
                 backgroundColor: '#FFFFFF',
                 borderWidth: 1,
@@ -529,7 +534,7 @@ export default function ScanReviewScreen() {
                   <Trash2 size={16} color="#94A3B8" />
                 </TouchableOpacity>
               </View>
-            </View>
+            </Animated.View>
           ))}
         </View>
       </ScrollView>

@@ -166,7 +166,12 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
           'btn-view-savings',
           'btn-clear-cart',
           'btn-scan-checkout',
+          'btn-replay-onboarding',
         ],
+      },
+      {
+        file: 'app/onboarding.tsx',
+        testIds: ['btn-skip-onboarding'],
       },
       {
         file: 'app/(tabs)/scanner.tsx',

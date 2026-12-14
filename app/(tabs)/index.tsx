@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   View,
   Text,
@@ -23,11 +23,18 @@ import {
   Trash2,
   Database,
   TrendingDown,
+  Sparkles,
 } from 'lucide-react-native';
-import { useRouter } from 'expo-router';
+import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useShoppingStore } from '../../src/store/shoppingStore';
 import { ShoppingListItemCard } from '../../src/components/ShoppingListItemCard';
 import { MonthComparisonBanner } from '../../src/components/MonthComparisonBanner';
+import {
+  AnimatedCurrency,
+  AnimatedProgressBar,
+  ScreenTransition,
+} from '../../src/components/motion/MotionPrimitives';
+import { BoardLoadingSkeleton } from '../../src/components/motion/BoardLoadingSkeleton';
 import { formatCurrencyBRL } from '../../src/services/pricingService';
 import {
   triggerSelectionHaptic,
@@ -36,6 +43,7 @@ import {
 
 export default function ShoppingListScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ animateBoard?: string }>();
   const {
     items,
     months,
@@ -64,6 +72,19 @@ export default function ShoppingListScreen() {
   const [newItemQty, setNewItemQty] = useState('1');
   const [newItemPrice, setNewItemPrice] = useState('');
   const [newItemUnit, setNewItemUnit] = useState('UN');
+  const [isHydratingBoard, setIsHydratingBoard] = useState(
+    params.animateBoard === '1'
+  );
+
+  useEffect(() => {
+    if (params.animateBoard === '1') {
+      setIsHydratingBoard(true);
+      const timer = setTimeout(() => {
+        setIsHydratingBoard(false);
+      }, 650);
+      return () => clearTimeout(timer);
+    }
+  }, [params.animateBoard]);
 
   const currentActiveMonthId =
     months.find((m) => m.status === 'active')?.id || months[0]?.id;
@@ -159,6 +180,14 @@ export default function ShoppingListScreen() {
     triggerSuccessHaptic();
     restoreDemoData();
     setIsResetModalOpen(false);
+    setIsHydratingBoard(true);
+    setTimeout(() => setIsHydratingBoard(false), 520);
+  };
+
+  const handleReplayOnboarding = () => {
+    triggerSelectionHaptic();
+    setIsResetModalOpen(false);
+    router.push('/onboarding' as Href);
   };
 
   return (
@@ -392,6 +421,10 @@ export default function ShoppingListScreen() {
         showsVerticalScrollIndicator={false}
         contentContainerStyle={{ paddingBottom: 120 }}
       >
+        {isHydratingBoard ? (
+          <BoardLoadingSkeleton message="Carregando seu painel de economia..." />
+        ) : (
+        <ScreenTransition transitionKey={selectedMonthId}>
         {isCurrentActiveMonth ? (
           /* ================= VISÃO DO MÊS ATIVO (NOVEMBRO) ================= */
           <View>
@@ -445,24 +478,9 @@ export default function ShoppingListScreen() {
                   {total > 0 ? Math.round((checked / total) * 100) : 0}%)
                 </Text>
               </View>
-              <View
-                style={{
-                  width: '100%',
-                  height: 9,
-                  backgroundColor: '#F1F5F9',
-                  borderRadius: 999,
-                  overflow: 'hidden',
-                }}
-              >
-                <View
-                  style={{
-                    height: '100%',
-                    backgroundColor: '#059669',
-                    borderRadius: 999,
-                    width: `${total > 0 ? (checked / total) * 100 : 0}%`,
-                  }}
-                />
-              </View>
+              <AnimatedProgressBar
+                progress={total > 0 ? (checked / total) * 100 : 0}
+              />
             </View>
 
             {items.length === 0 ? (
@@ -852,6 +870,8 @@ export default function ShoppingListScreen() {
             </View>
           </View>
         )}
+        </ScreenTransition>
+        )}
       </ScrollView>
 
       {/* Sticky Bottom Bar Contextual */}
@@ -890,7 +910,12 @@ export default function ShoppingListScreen() {
                   : 'Tudo no Carrinho 🎉'
                 : `No Carrinho (${checked}/${total})`}
             </Text>
-            <Text
+            <AnimatedCurrency
+              value={
+                hasImportedInvoice
+                  ? activeMonthPurchases[0]?.total || checkedTotal
+                  : checkedTotal
+              }
               numberOfLines={1}
               adjustsFontSizeToFit
               minimumFontScale={0.8}
@@ -899,13 +924,7 @@ export default function ShoppingListScreen() {
                 fontSize: 19,
                 fontFamily: 'SpaceGrotesk_700Bold',
               }}
-            >
-              {formatCurrencyBRL(
-                hasImportedInvoice
-                  ? activeMonthPurchases[0]?.total || checkedTotal
-                  : checkedTotal
-              )}
-            </Text>
+            />
           </View>
 
           {isPurchaseCompleted ? (
@@ -1304,6 +1323,35 @@ export default function ShoppingListScreen() {
                   }}
                 >
                   Restaurar Dados Demo (6 Meses)
+                </Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                testID="btn-replay-onboarding"
+                activeOpacity={0.8}
+                onPress={handleReplayOnboarding}
+                style={{
+                  backgroundColor: '#F1F5F9',
+                  borderWidth: 1,
+                  borderColor: '#E2E8F0',
+                  paddingVertical: 12,
+                  paddingHorizontal: 14,
+                  borderRadius: 12,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                }}
+              >
+                <Sparkles size={15} color="#059669" />
+                <Text
+                  style={{
+                    color: '#0F172A',
+                    fontSize: 13,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 8,
+                  }}
+                >
+                  Ver Tour Inicial (Onboarding)
                 </Text>
               </TouchableOpacity>
 

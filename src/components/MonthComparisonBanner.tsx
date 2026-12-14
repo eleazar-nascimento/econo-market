@@ -1,7 +1,17 @@
-import React from 'react';
+import React, { useEffect } from 'react';
 import { View, Text } from 'react-native';
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+  withSequence,
+  withSpring,
+  withTiming,
+} from 'react-native-reanimated';
 import { TrendingDown, TrendingUp, DollarSign } from 'lucide-react-native';
-import { formatCurrencyBRL } from '../services/pricingService';
+import {
+  AnimatedCurrency,
+  MOTION_SPRING,
+} from './motion/MotionPrimitives';
 
 interface MonthComparisonBannerProps {
   currentTotal: number;
@@ -20,6 +30,18 @@ export function MonthComparisonBanner({
   const percentChange = previousTotal > 0 ? (diff / previousTotal) * 100 : 0;
   const isCheaper = diff < 0;
   const hasComparison = previousTotal > 0;
+  const badgeScale = useSharedValue(1);
+
+  useEffect(() => {
+    badgeScale.value = withSequence(
+      withTiming(0.9, { duration: 90 }),
+      withSpring(1, MOTION_SPRING)
+    );
+  }, [percentChange, isCheaper, badgeScale]);
+
+  const badgeAnimatedStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: badgeScale.value }],
+  }));
 
   return (
     <View
@@ -73,17 +95,20 @@ export function MonthComparisonBanner({
         </View>
 
         {hasComparison ? (
-          <View
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              paddingHorizontal: 9,
-              paddingVertical: 3,
-              borderRadius: 999,
-              borderWidth: 1,
-              backgroundColor: isCheaper ? '#ECFDF5' : '#FEF2F2',
-              borderColor: isCheaper ? '#A7F3D0' : '#FECACA',
-            }}
+          <Animated.View
+            style={[
+              {
+                flexDirection: 'row',
+                alignItems: 'center',
+                paddingHorizontal: 9,
+                paddingVertical: 3,
+                borderRadius: 999,
+                borderWidth: 1,
+                backgroundColor: isCheaper ? '#ECFDF5' : '#FEF2F2',
+                borderColor: isCheaper ? '#A7F3D0' : '#FECACA',
+              },
+              badgeAnimatedStyle,
+            ]}
           >
             {isCheaper ? (
               <TrendingDown size={13} color="#059669" />
@@ -102,7 +127,7 @@ export function MonthComparisonBanner({
               {Math.abs(Math.round(percentChange * 10) / 10)}%{' '}
               {isCheaper ? 'mais econômico' : 'mais caro'}
             </Text>
-          </View>
+          </Animated.View>
         ) : (
           <View
             style={{
@@ -148,7 +173,8 @@ export function MonthComparisonBanner({
           >
             {currentMonthName}
           </Text>
-          <Text
+          <AnimatedCurrency
+            value={currentTotal}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
@@ -158,9 +184,7 @@ export function MonthComparisonBanner({
               fontFamily: 'SpaceGrotesk_700Bold',
               marginTop: 2,
             }}
-          >
-            {formatCurrencyBRL(currentTotal)}
-          </Text>
+          />
         </View>
 
         <View
@@ -184,7 +208,8 @@ export function MonthComparisonBanner({
           >
             {previousMonthName}
           </Text>
-          <Text
+          <AnimatedCurrency
+            value={previousTotal}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
@@ -194,9 +219,7 @@ export function MonthComparisonBanner({
               fontFamily: 'SpaceGrotesk_600SemiBold',
               marginTop: 2,
             }}
-          >
-            {formatCurrencyBRL(previousTotal)}
-          </Text>
+          />
         </View>
 
         <View
@@ -220,7 +243,9 @@ export function MonthComparisonBanner({
           >
             Diferença
           </Text>
-          <Text
+          <AnimatedCurrency
+            value={hasComparison ? diff : 0}
+            prefix={hasComparison && diff > 0 ? '+' : ''}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.75}
@@ -234,11 +259,7 @@ export function MonthComparisonBanner({
                 ? '#059669'
                 : '#DC2626',
             }}
-          >
-            {!hasComparison
-              ? 'R$ 0,00'
-              : `${diff > 0 ? '+' : ''}${formatCurrencyBRL(diff)}`}
-          </Text>
+          />
         </View>
       </View>
     </View>

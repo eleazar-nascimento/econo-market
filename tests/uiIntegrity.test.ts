@@ -54,6 +54,8 @@ describe('UI & Arquitetura Mobile - Guardrails React 19.3 + Expo 58', () => {
   it('todas as rotas obrigatórias do Expo Router devem existir e exportar default function', () => {
     const requiredRoutes = [
       'app/_layout.tsx',
+      'app/index.tsx',
+      'app/onboarding.tsx',
       'app/(tabs)/_layout.tsx',
       'app/(tabs)/index.tsx',
       'app/(tabs)/comparison.tsx',
