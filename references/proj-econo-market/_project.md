@@ -37,6 +37,7 @@ last_updated: "2026-10-31T00:52:00Z"
 | **Design System & UI** | [[design-system-and-ui]] | Identidade autoral Fresh Market & Smart Saver (Slate 50, Emerald, alvos 44px) |
 | **Dashboard & Histórico** | [[dashboard-analitico-e-historico-interativo]] | Gráfico 6 meses, Raio-X de produtos, comparativo flexível e comprovantes interativos |
 | **Monetização, IA & Supabase** | [[monetizacao-ia-e-arquitetura-supabase]] | Comparativo Supabase vs MongoDB, Edge Functions para Gemini IA, planos Freemium e Waze de Preços |
+| **Roadmap Médio Prazo (Waze)** | [[roadmap-waze-dos-supermercados]] | Especificação do comparador geolocalizado "Onde minha lista sai mais barata hoje" + Entity Resolution |
 | **Landing Page Web** | `econo-market-lp` | React 19 + Vite 6 + Tailwind CSS com simulador interativo ao vivo |
 
 ---

@@ -9,7 +9,7 @@ const DEFAULT_FALLBACK_KEY =
 let memoryCachedApiKey: string | null = null;
 
 /**
- * Salva uma chave de API do Gemini (Google AI Studio "AIza..." ou Vertex AI "AQ...") diretamente no aparelho
+ * Salva a chave de API internamente no armazenamento seguro do dispositivo (sem exibir na interface).
  */
 export async function saveCustomGeminiApiKey(apiKey: string): Promise<void> {
   const cleaned = apiKey.trim();
@@ -21,12 +21,13 @@ export async function saveCustomGeminiApiKey(apiKey: string): Promise<void> {
       await AsyncStorage.removeItem(GEMINI_KEY_STORAGE_ID);
     }
   } catch {
-    // Fallback em memória caso AsyncStorage não esteja disponível no ambiente de teste
+    // Fallback em memória
   }
 }
 
 /**
- * Recupera a chave da API Gemini salva no aparelho, definida no .env ou fallback configurado
+ * Recupera a chave da API Gemini de forma segura e transparente para o app.
+ * A chave NUNCA deve ser exposta ou renderizada para o usuário final.
  */
 export async function getEffectiveGeminiApiKey(): Promise<string | undefined> {
   if (memoryCachedApiKey) {
@@ -39,7 +40,7 @@ export async function getEffectiveGeminiApiKey(): Promise<string | undefined> {
       return memoryCachedApiKey;
     }
   } catch {
-    // Ignora erro em ambiente Node de teste
+    // Silencia em ambiente de testes
   }
 
   const envKey = process.env.EXPO_PUBLIC_GEMINI_API_KEY?.trim();
@@ -397,11 +398,8 @@ export async function parseInvoicePhotoWithGemini(
   const apiKey = await getEffectiveGeminiApiKey();
 
   if (!apiKey) {
-    if (options?.allowDemoFallback) {
-      return getSimulatedPhotoOcrResult();
-    }
     const err = new Error(
-      'Chave da API Gemini não encontrada. Toque em "Chave IA" no canto superior direito para configurar sua chave.'
+      'O serviço de reconhecimento por IA está temporariamente indisponível. Verifique sua conexão à internet.'
     );
     (err as any).code = 'MISSING_API_KEY';
     throw err;
@@ -531,16 +529,14 @@ Retorne APENAS o objeto JSON puro no formato abaixo:
     primaryStatus === 404
   ) {
     const err = new Error(
-      `A chave de IA configurada retornou HTTP ${primaryStatus} nos modelos Gemini. Toque em "Chave IA" no topo da tela e cole uma chave gratuita do Google AI Studio (aistudio.google.com, começa com "AIza...").`
+      'Não foi possível autenticar o serviço de IA no momento. Tente novamente em instantes ou utilize a leitura por texto copiado da SEFAZ.'
     );
     (err as any).code = 'INVALID_API_KEY';
     throw err;
   }
 
   throw new Error(
-    `Não foi possível conectar ao Gemini Vision (${
-      primaryStatus || 'Rede'
-    }). Verifique sua internet ou atualize sua chave em "Chave IA".`
+    'Não foi possível conectar ao serviço de visão computacional da IA. Verifique sua conexão com a internet e tente novamente.'
   );
 }
 

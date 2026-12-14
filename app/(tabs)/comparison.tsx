@@ -36,8 +36,9 @@ export default function ComparisonScreen() {
     months[1] ||
     months[0];
 
+  const activeMonthId = months.find((m) => m.status === 'active')?.id;
   const totalA =
-    comparisonMonthAId === '2026-11' ? getCurrentTotal() : monthA.totalAmount;
+    comparisonMonthAId === activeMonthId ? getCurrentTotal() : monthA.totalAmount;
   const totalB =
     months.length > 1 && monthB.id !== monthA.id ? monthB.totalAmount : 0;
 

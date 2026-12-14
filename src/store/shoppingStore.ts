@@ -60,27 +60,49 @@ export interface TrackedProductPrice {
   priceTrendPercent: number;
 }
 
-export const AVAILABLE_TARGET_MONTHS: {
-  id: string;
-  label: string;
-  shortLabel: string;
-  monthIndex: number;
-  year: number;
-}[] = [
-  { id: '2026-12', label: 'Dezembro / 2026', shortLabel: 'Dez', monthIndex: 12, year: 2026 },
-  { id: '2026-11', label: 'Novembro / 2026', shortLabel: 'Nov', monthIndex: 11, year: 2026 },
-  { id: '2026-10', label: 'Outubro / 2026', shortLabel: 'Out', monthIndex: 10, year: 2026 },
-  { id: '2026-09', label: 'Setembro / 2026', shortLabel: 'Set', monthIndex: 9, year: 2026 },
-  { id: '2026-08', label: 'Agosto / 2026', shortLabel: 'Ago', monthIndex: 8, year: 2026 },
-  { id: '2026-07', label: 'Julho / 2026', shortLabel: 'Jul', monthIndex: 7, year: 2026 },
-  { id: '2026-06', label: 'Junho / 2026', shortLabel: 'Jun', monthIndex: 6, year: 2026 },
-  { id: '2026-05', label: 'Maio / 2026', shortLabel: 'Mai', monthIndex: 5, year: 2026 },
-  { id: '2026-04', label: 'Abril / 2026', shortLabel: 'Abr', monthIndex: 4, year: 2026 },
-  { id: '2026-03', label: 'Março / 2026', shortLabel: 'Mar', monthIndex: 3, year: 2026 },
-  { id: '2026-02', label: 'Fevereiro / 2026', shortLabel: 'Fev', monthIndex: 2, year: 2026 },
-  { id: '2026-01', label: 'Janeiro / 2026', shortLabel: 'Jan', monthIndex: 1, year: 2026 },
+export const MONTH_NAMES = [
+  'Janeiro',
+  'Fevereiro',
+  'Março',
+  'Abril',
+  'Maio',
+  'Junho',
+  'Julho',
+  'Agosto',
+  'Setembro',
+  'Outubro',
+  'Novembro',
+  'Dezembro',
 ];
 
+/**
+ * Retorna o ID no formato 'YYYY-MM' do mês atual em tempo real (100% dinâmico).
+ */
+export function getCurrentYearMonthId(): string {
+  const now = new Date();
+  const year = now.getFullYear();
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  return `${year}-${month}`;
+}
+
+/**
+ * Retorna o ID do mês anterior no formato 'YYYY-MM'.
+ */
+export function getPreviousYearMonthId(monthId?: string): string {
+  const [yStr, mStr] = (monthId || getCurrentYearMonthId()).split('-');
+  let y = Number(yStr) || new Date().getFullYear();
+  let m = Number(mStr) || new Date().getMonth() + 1;
+  m -= 1;
+  if (m < 1) {
+    m = 12;
+    y -= 1;
+  }
+  return `${y}-${String(m).padStart(2, '0')}`;
+}
+
+/**
+ * Retorna os metadados textuais e numéricos de qualquer mês no formato 'YYYY-MM'.
+ */
 export function getMonthMetadata(monthId: string): {
   id: string;
   label: string;
@@ -88,27 +110,10 @@ export function getMonthMetadata(monthId: string): {
   monthIndex: number;
   year: number;
 } {
-  const found = AVAILABLE_TARGET_MONTHS.find((m) => m.id === monthId);
-  if (found) return found;
-
   const [yStr, mStr] = monthId.split('-');
-  const year = Number(yStr) || 2026;
-  const monthIndex = Number(mStr) || 11;
-  const names = [
-    'Janeiro',
-    'Fevereiro',
-    'Março',
-    'Abril',
-    'Maio',
-    'Junho',
-    'Julho',
-    'Agosto',
-    'Setembro',
-    'Outubro',
-    'Novembro',
-    'Dezembro',
-  ];
-  const fullName = names[(monthIndex - 1) % 12] || 'Novembro';
+  const year = Number(yStr) || new Date().getFullYear();
+  const monthIndex = Number(mStr) || (new Date().getMonth() + 1);
+  const fullName = MONTH_NAMES[(monthIndex - 1 + 12) % 12] || 'Mês';
   const shortLabel = fullName.slice(0, 3);
   return {
     id: monthId,
@@ -118,6 +123,37 @@ export function getMonthMetadata(monthId: string): {
     year,
   };
 }
+
+/**
+ * Gera dinamicamente os meses disponíveis para seleção e upload de notas fiscais,
+ * calculados a partir da data atual (próximo mês + meses anteriores).
+ */
+export function generateDynamicMonths(
+  count = 12,
+  referenceDate = new Date()
+): {
+  id: string;
+  label: string;
+  shortLabel: string;
+  monthIndex: number;
+  year: number;
+}[] {
+  const list: ReturnType<typeof getMonthMetadata>[] = [];
+  const refYear = referenceDate.getFullYear();
+  const refMonth = referenceDate.getMonth(); // 0-indexed
+
+  // Próximo mês + meses anteriores (totalizando count meses)
+  for (let offset = 1; offset >= -(count - 2); offset--) {
+    const d = new Date(refYear, refMonth + offset, 1);
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    list.push(getMonthMetadata(`${y}-${m}`));
+  }
+
+  return list.sort((a, b) => b.id.localeCompare(a.id));
+}
+
+export const AVAILABLE_TARGET_MONTHS = generateDynamicMonths(12);
 
 interface ShoppingState {
   // Mês Selecionado para Navegação na Lista
@@ -574,111 +610,126 @@ const INITIAL_ITEMS: ShoppingItemUI[] = [
   },
 ];
 
-export const useShoppingStore = create<ShoppingState>((set, get) => ({
-  selectedMonthId: '2026-11',
-  setSelectedMonthId: (id) => set({ selectedMonthId: id }),
+export const useShoppingStore = create<ShoppingState>((set, get) => {
+  const defaultCurrentId = getCurrentYearMonthId();
+  const defaultPrevId = getPreviousYearMonthId(defaultCurrentId);
+  const defaultCurrentMeta = getMonthMetadata(defaultCurrentId);
+  const defaultPrevMeta = getMonthMetadata(defaultPrevId);
 
-  targetScanMonthId: '2026-11',
-  setTargetScanMonthId: (id) => set({ targetScanMonthId: id }),
+  return {
+    selectedMonthId: defaultCurrentId,
+    setSelectedMonthId: (id) => set({ selectedMonthId: id }),
 
-  comparisonMonthAId: '2026-11',
-  comparisonMonthBId: '2026-10',
-  setComparisonMonths: (monthA, monthB) =>
-    set({ comparisonMonthAId: monthA, comparisonMonthBId: monthB }),
+    targetScanMonthId: defaultCurrentId,
+    setTargetScanMonthId: (id) => set({ targetScanMonthId: id }),
 
-  items: INITIAL_ITEMS,
-  activeMonth: 'Novembro / 2026',
-  previousMonth: 'Outubro / 2026',
-  previousMonthTotal: 312.40,
+    comparisonMonthAId: defaultCurrentId,
+    comparisonMonthBId: defaultPrevId,
+    setComparisonMonths: (monthA, monthB) =>
+      set({ comparisonMonthAId: monthA, comparisonMonthBId: monthB }),
 
-  selectedPurchase: null,
-  setSelectedPurchase: (purchase) => set({ selectedPurchase: purchase }),
+    items: INITIAL_ITEMS,
+    activeMonth: defaultCurrentMeta.label,
+    previousMonth: defaultPrevMeta.label,
+    previousMonthTotal: 312.40,
 
-  isDemoData: true,
-  months: MONTHS_DATA,
-  purchases: PURCHASES_DATA,
-  trackedProducts: TRACKED_PRODUCTS_DATA,
+    selectedPurchase: null,
+    setSelectedPurchase: (purchase) => set({ selectedPurchase: purchase }),
 
-  toggleCheck: (id: string) => {
-    set((state) => ({
-      items: state.items.map((item) =>
-        item.id === id ? { ...item, isChecked: !item.isChecked } : item
-      ),
-    }));
-  },
+    isDemoData: true,
+    months: MONTHS_DATA,
+    purchases: PURCHASES_DATA,
+    trackedProducts: TRACKED_PRODUCTS_DATA,
 
-  addItem: (newItem) => {
-    const id = Date.now().toString();
-    set((state) => {
-      const updatedItems = [
-        {
-          ...newItem,
-          id,
-          isChecked: false,
-        },
-        ...state.items,
-      ];
-      const newTotal = updatedItems.reduce(
-        (acc, i) => acc + i.quantity * i.price,
-        0
-      );
-      const updatedMonths = state.months.map((m) =>
-        m.id === '2026-11'
-          ? {
-              ...m,
-              totalAmount: Math.round(newTotal * 100) / 100,
-              itemsCount: updatedItems.length,
-            }
-          : m
-      );
-      return {
-        items: updatedItems,
-        months: updatedMonths,
-      };
-    });
-  },
+    toggleCheck: (id: string) => {
+      set((state) => ({
+        items: state.items.map((item) =>
+          item.id === id ? { ...item, isChecked: !item.isChecked } : item
+        ),
+      }));
+    },
 
-  removeItem: (id: string) => {
-    set((state) => {
-      const updatedItems = state.items.filter((item) => item.id !== id);
-      const newTotal = updatedItems.reduce(
-        (acc, i) => acc + i.quantity * i.price,
-        0
-      );
-      const updatedMonths = state.months.map((m) =>
-        m.id === '2026-11'
-          ? {
-              ...m,
-              totalAmount: Math.round(newTotal * 100) / 100,
-              itemsCount: updatedItems.length,
-            }
-          : m
-      );
-      return {
-        items: updatedItems,
-        months: updatedMonths,
-      };
-    });
-  },
+    addItem: (newItem) => {
+      const id = Date.now().toString();
+      set((state) => {
+        const activeMonthId =
+          state.months.find((m) => m.status === 'active')?.id ||
+          getCurrentYearMonthId();
+        const updatedItems = [
+          {
+            ...newItem,
+            id,
+            isChecked: false,
+          },
+          ...state.items,
+        ];
+        const newTotal = updatedItems.reduce(
+          (acc, i) => acc + i.quantity * i.price,
+          0
+        );
+        const updatedMonths = state.months.map((m) =>
+          m.id === activeMonthId
+            ? {
+                ...m,
+                totalAmount: Math.round(newTotal * 100) / 100,
+                itemsCount: updatedItems.length,
+              }
+            : m
+        );
+        return {
+          items: updatedItems,
+          months: updatedMonths,
+        };
+      });
+    },
 
-  clearChecked: () => {
-    set((state) => ({
-      items: state.items.filter((item) => !item.isChecked),
-    }));
-  },
+    removeItem: (id: string) => {
+      set((state) => {
+        const activeMonthId =
+          state.months.find((m) => m.status === 'active')?.id ||
+          getCurrentYearMonthId();
+        const updatedItems = state.items.filter((item) => item.id !== id);
+        const newTotal = updatedItems.reduce(
+          (acc, i) => acc + i.quantity * i.price,
+          0
+        );
+        const updatedMonths = state.months.map((m) =>
+          m.id === activeMonthId
+            ? {
+                ...m,
+                totalAmount: Math.round(newTotal * 100) / 100,
+                itemsCount: updatedItems.length,
+              }
+            : m
+        );
+        return {
+          items: updatedItems,
+          months: updatedMonths,
+        };
+      });
+    },
 
-  importScannedInvoice: (
-    result: ScannedInvoiceResult,
-    targetMonthId?: string
-  ) => {
-    const stateSnapshot = get();
-    const resolvedMonthId =
-      targetMonthId ||
-      result.targetMonthId ||
-      stateSnapshot.selectedMonthId ||
-      '2026-11';
-    const targetMeta = getMonthMetadata(resolvedMonthId);
-    const currentShortLabel = targetMeta.shortLabel;
+    clearChecked: () => {
+      set((state) => ({
+        items: state.items.filter((item) => !item.isChecked),
+      }));
+    },
+
+    importScannedInvoice: (
+      result: ScannedInvoiceResult,
+      targetMonthId?: string
+    ) => {
+      const stateSnapshot = get();
+      const currentActiveId =
+        stateSnapshot.months.find((m) => m.status === 'active')?.id ||
+        getCurrentYearMonthId();
+      const resolvedMonthId =
+        targetMonthId ||
+        result.targetMonthId ||
+        stateSnapshot.selectedMonthId ||
+        currentActiveId;
+      const targetMeta = getMonthMetadata(resolvedMonthId);
+      const currentShortLabel = targetMeta.shortLabel;
 
     // Procura preço anterior real na base histórica do usuário (por código de barras ou nome similar)
     const findHistoricalPreviousPrice = (
@@ -755,8 +806,11 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
     );
 
     set((state) => {
+      const activeId =
+        state.months.find((m) => m.status === 'active')?.id ||
+        getCurrentYearMonthId();
       const shouldUpdateActiveItems =
-        resolvedMonthId === '2026-11' || state.items.length === 0;
+        resolvedMonthId === activeId || state.items.length === 0;
       const updatedItems = shouldUpdateActiveItems
         ? [...convertedItems, ...state.items]
         : state.items;
@@ -780,12 +834,12 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       );
 
       const resolvedTotalForMonth =
-        resolvedMonthId === '2026-11' && shouldUpdateActiveItems
+        resolvedMonthId === activeId && shouldUpdateActiveItems
           ? Math.round(activeItemsTotal * 100) / 100
           : Math.round(monthPurchasesTotal * 100) / 100;
 
       const resolvedCountForMonth =
-        resolvedMonthId === '2026-11' && shouldUpdateActiveItems
+        resolvedMonthId === activeId && shouldUpdateActiveItems
           ? updatedItems.length
           : monthPurchasesCount;
 
@@ -821,7 +875,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
           monthIndex: targetMeta.monthIndex,
           year: targetMeta.year,
           totalAmount: resolvedTotalForMonth,
-          status: resolvedMonthId === '2026-11' ? 'active' : 'completed',
+          status: resolvedMonthId === activeId ? 'active' : 'completed',
           itemsCount: resolvedCountForMonth,
           savingsVsPrevious: 0,
           categoriesBreakdown: [
@@ -920,7 +974,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
         nextCompB = activeMonthsWithTotals[1].id;
       }
 
-      const secondMonth = updatedMonths.find((m) => m.id !== '2026-11');
+      const secondMonth = updatedMonths.find((m) => m.id !== activeId);
 
       return {
         items: updatedItems,
@@ -950,6 +1004,9 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
   cloneSpecificMonthList: (monthId: string) => {
     const foundPurchases = get().purchases.filter((p) => p.monthId === monthId);
+    const activeId =
+      get().months.find((m) => m.status === 'active')?.id ||
+      getCurrentYearMonthId();
     if (foundPurchases.length > 0 && foundPurchases[0].items.length > 0) {
       const clonedItems: ShoppingItemUI[] = foundPurchases[0].items.map((pi) => ({
         id: `cloned-${Date.now()}-${pi.id}`,
@@ -964,7 +1021,7 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
       set({
         items: clonedItems,
-        selectedMonthId: '2026-11',
+        selectedMonthId: activeId,
       });
     } else {
       get().clonePreviousMonthList();
@@ -972,12 +1029,14 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   },
 
   resetAllData: () => {
+    const currentId = getCurrentYearMonthId();
+    const currentMeta = getMonthMetadata(currentId);
     const emptyCurrentMonth: MonthRecord = {
-      id: '2026-11',
-      label: 'Novembro / 2026',
-      shortLabel: 'Nov',
-      monthIndex: 11,
-      year: 2026,
+      id: currentId,
+      label: currentMeta.label,
+      shortLabel: currentMeta.shortLabel,
+      monthIndex: currentMeta.monthIndex,
+      year: currentMeta.year,
       totalAmount: 0,
       status: 'active',
       itemsCount: 0,
@@ -987,10 +1046,10 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
 
     set({
       isDemoData: false,
-      selectedMonthId: '2026-11',
-      targetScanMonthId: '2026-11',
-      comparisonMonthAId: '2026-11',
-      comparisonMonthBId: '2026-11',
+      selectedMonthId: currentId,
+      targetScanMonthId: currentId,
+      comparisonMonthAId: currentId,
+      comparisonMonthBId: currentId,
       items: [],
       previousMonthTotal: 0,
       selectedPurchase: null,
@@ -1001,12 +1060,14 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   },
 
   restoreDemoData: () => {
+    const activeId = MONTHS_DATA[0]?.id || getCurrentYearMonthId();
+    const prevId = MONTHS_DATA[1]?.id || getPreviousYearMonthId(activeId);
     set({
       isDemoData: true,
-      selectedMonthId: '2026-11',
-      targetScanMonthId: '2026-11',
-      comparisonMonthAId: '2026-11',
-      comparisonMonthBId: '2026-10',
+      selectedMonthId: activeId,
+      targetScanMonthId: activeId,
+      comparisonMonthAId: activeId,
+      comparisonMonthBId: prevId,
       items: INITIAL_ITEMS,
       previousMonthTotal: 312.40,
       selectedPurchase: null,
@@ -1043,12 +1104,14 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
   getMonthlyAverages: () => {
     const months = get().months;
     if (months.length === 0) {
+      const curId = getCurrentYearMonthId();
+      const meta = getMonthMetadata(curId);
       const fallback: MonthRecord = {
-        id: '2026-11',
-        label: 'Novembro / 2026',
-        shortLabel: 'Nov',
-        monthIndex: 11,
-        year: 2026,
+        id: curId,
+        label: meta.label,
+        shortLabel: meta.shortLabel,
+        monthIndex: meta.monthIndex,
+        year: meta.year,
         totalAmount: 0,
         status: 'active',
         itemsCount: 0,
@@ -1069,4 +1132,4 @@ export const useShoppingStore = create<ShoppingState>((set, get) => ({
       highestMonth,
     };
   },
-}));
+}; });

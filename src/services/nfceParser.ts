@@ -773,7 +773,7 @@ export async function parseNfceQrCode(
     trimmed.includes(DEMO_SAMPLE_KEY) ||
     trimmed === 'https://sefaz.sp.gov.br/nfce?p=invalid';
 
-  const allowDemo = options?.allowDemoFallback ?? isDemoInput;
+  const allowDemo = options?.allowDemoFallback === true;
 
   const matchKey = trimmed.match(/[0-9]{44}/);
   const accessKey = matchKey ? matchKey[0] : undefined;

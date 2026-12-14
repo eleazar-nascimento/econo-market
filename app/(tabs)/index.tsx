@@ -22,6 +22,7 @@ import {
   RotateCcw,
   Trash2,
   Database,
+  TrendingDown,
 } from 'lucide-react-native';
 import { useRouter } from 'expo-router';
 import { useShoppingStore } from '../../src/store/shoppingStore';
@@ -47,6 +48,7 @@ export default function ShoppingListScreen() {
     toggleCheck,
     removeItem,
     addItem,
+    clearChecked,
     clonePreviousMonthList,
     cloneSpecificMonthList,
     resetAllData,
@@ -63,7 +65,9 @@ export default function ShoppingListScreen() {
   const [newItemPrice, setNewItemPrice] = useState('');
   const [newItemUnit, setNewItemUnit] = useState('UN');
 
-  const isCurrentActiveMonth = selectedMonthId === '2026-11';
+  const currentActiveMonthId =
+    months.find((m) => m.status === 'active')?.id || months[0]?.id;
+  const isCurrentActiveMonth = selectedMonthId === currentActiveMonthId;
   const selectedMonthObj =
     months.find((m) => m.id === selectedMonthId) || months[0];
 
@@ -71,11 +75,49 @@ export default function ShoppingListScreen() {
     (p) => p.monthId === selectedMonthId
   );
 
+  const activeMonthPurchases = purchases.filter(
+    (p) => p.monthId === currentActiveMonthId
+  );
+  const hasImportedInvoice = activeMonthPurchases.length > 0;
+
   const { checked, total } = getCheckedCount();
   const currentTotal = getCurrentTotal();
   const checkedTotal = getCheckedTotal();
   const pendingItems = items.filter((i) => !i.isChecked);
   const checkedItems = items.filter((i) => i.isChecked);
+
+  // Considera concluída se já importou nota fiscal neste mês ou se todos os itens estão conferidos no carrinho
+  const isAllChecked = items.length > 0 && pendingItems.length === 0;
+  const isPurchaseCompleted = hasImportedInvoice || isAllChecked;
+
+  const handleClearCartPrompt = () => {
+    triggerSelectionHaptic();
+    Alert.alert(
+      'Iniciar Nova Lista?',
+      'Deseja limpar os itens comprados da lista atual? O histórico financeiro e seus comprovantes continuarão salvos com segurança no app.',
+      [
+        { text: 'Cancelar', style: 'cancel' },
+        {
+          text: 'Limpar Carrinho',
+          style: 'destructive',
+          onPress: () => {
+            triggerSuccessHaptic();
+            clearChecked();
+          },
+        },
+      ]
+    );
+  };
+
+  const handleViewSavings = () => {
+    triggerSuccessHaptic();
+    router.push('/(tabs)/comparison');
+  };
+
+  const handleScanAtCheckout = () => {
+    triggerSelectionHaptic();
+    router.push('/(tabs)/scanner');
+  };
 
   const handleAddNewItem = () => {
     if (!newItemName.trim()) return;
@@ -299,7 +341,7 @@ export default function ShoppingListScreen() {
         >
           {months.map((m) => {
             const isSelected = m.id === selectedMonthId;
-            const isCurrent = m.id === '2026-11';
+            const isCurrent = m.id === currentActiveMonthId;
 
             return (
               <TouchableOpacity
@@ -812,8 +854,8 @@ export default function ShoppingListScreen() {
         )}
       </ScrollView>
 
-      {/* Sticky Bottom Bar */}
-      {isCurrentActiveMonth && (
+      {/* Sticky Bottom Bar Contextual */}
+      {isCurrentActiveMonth && items.length > 0 && (
         <View
           style={{
             position: 'absolute',
@@ -824,62 +866,135 @@ export default function ShoppingListScreen() {
             borderTopWidth: 1,
             borderTopColor: '#E2E8F0',
             paddingHorizontal: 16,
-            paddingVertical: 12,
+            paddingVertical: 10,
             flexDirection: 'row',
             alignItems: 'center',
             justifyContent: 'space-between',
+            gap: 10,
           }}
         >
-          <View style={{ flex: 1, marginRight: 12 }}>
+          <View style={{ flex: 1 }}>
             <Text
               numberOfLines={1}
               style={{
-                color: '#64748B',
+                color: isPurchaseCompleted ? '#047857' : '#64748B',
                 fontSize: 10,
-                fontFamily: 'SpaceGrotesk_600SemiBold',
+                fontFamily: 'SpaceGrotesk_700Bold',
                 textTransform: 'uppercase',
+                letterSpacing: 0.5,
               }}
             >
-              Subtotal no Carrinho
+              {isPurchaseCompleted
+                ? hasImportedInvoice
+                  ? 'Nota Registrada 🎉'
+                  : 'Tudo no Carrinho 🎉'
+                : `No Carrinho (${checked}/${total})`}
             </Text>
             <Text
               numberOfLines={1}
               adjustsFontSizeToFit
+              minimumFontScale={0.8}
               style={{
                 color: '#0F172A',
-                fontSize: 20,
+                fontSize: 19,
                 fontFamily: 'SpaceGrotesk_700Bold',
               }}
             >
-              {formatCurrencyBRL(checkedTotal)}
+              {formatCurrencyBRL(
+                hasImportedInvoice
+                  ? activeMonthPurchases[0]?.total || checkedTotal
+                  : checkedTotal
+              )}
             </Text>
           </View>
 
-          <TouchableOpacity
-            activeOpacity={0.8}
-            onPress={() => router.push('/(tabs)/scanner')}
-            style={{
-              flexDirection: 'row',
-              alignItems: 'center',
-              backgroundColor: '#059669',
-              paddingHorizontal: 14,
-              paddingVertical: 11,
-              borderRadius: 12,
-              flexShrink: 0,
-            }}
-          >
-            <QrCode size={17} color="#FFFFFF" />
-            <Text
+          {isPurchaseCompleted ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+              {checkedItems.length > 0 && (
+                <TouchableOpacity
+                  testID="btn-clear-cart"
+                  activeOpacity={0.7}
+                  onPress={handleClearCartPrompt}
+                  style={{
+                    height: 40,
+                    paddingHorizontal: 10,
+                    borderRadius: 11,
+                    backgroundColor: '#F1F5F9',
+                    borderWidth: 1,
+                    borderColor: '#E2E8F0',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                  }}
+                >
+                  <RotateCcw size={13} color="#64748B" />
+                  <Text
+                    style={{
+                      color: '#475569',
+                      fontSize: 11,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      marginLeft: 4,
+                    }}
+                  >
+                    Nova Lista
+                  </Text>
+                </TouchableOpacity>
+              )}
+
+              <TouchableOpacity
+                testID="btn-view-savings"
+                activeOpacity={0.8}
+                onPress={handleViewSavings}
+                style={{
+                  height: 40,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  backgroundColor: '#059669',
+                  paddingHorizontal: 12,
+                  borderRadius: 11,
+                }}
+              >
+                <TrendingDown size={15} color="#FFFFFF" />
+                <Text
+                  style={{
+                    color: '#FFFFFF',
+                    fontSize: 12,
+                    fontFamily: 'SpaceGrotesk_700Bold',
+                    marginLeft: 6,
+                  }}
+                >
+                  Ver Economia
+                </Text>
+              </TouchableOpacity>
+            </View>
+          ) : (
+            <TouchableOpacity
+              testID="btn-scan-checkout"
+              activeOpacity={0.8}
+              onPress={handleScanAtCheckout}
               style={{
-                color: '#FFFFFF',
-                fontSize: 13,
-                fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 7,
+                height: 40,
+                flexDirection: 'row',
+                alignItems: 'center',
+                backgroundColor: '#059669',
+                paddingHorizontal: 13,
+                borderRadius: 11,
+                flexShrink: 0,
               }}
             >
-              Escanear Nota
-            </Text>
-          </TouchableOpacity>
+              <QrCode size={16} color="#FFFFFF" />
+              <Text
+                style={{
+                  color: '#FFFFFF',
+                  fontSize: 12,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                  marginLeft: 6,
+                }}
+              >
+                No Caixa: Ler Nota
+              </Text>
+            </TouchableOpacity>
+          )}
         </View>
       )}
 

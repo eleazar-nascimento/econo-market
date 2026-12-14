@@ -20,6 +20,7 @@ import {
   useShoppingStore,
   AVAILABLE_TARGET_MONTHS,
   getMonthMetadata,
+  getCurrentYearMonthId,
 } from '../src/store/shoppingStore';
 import {
   ScannedInvoiceResult,
@@ -69,7 +70,7 @@ export default function ScanReviewScreen() {
     initialData.targetMonthId ||
       detectedInvoiceMonthId ||
       targetScanMonthId ||
-      '2026-11'
+      getCurrentYearMonthId()
   );
 
   const targetMonthMeta = getMonthMetadata(selectedTargetMonthId);
@@ -390,7 +391,7 @@ export default function ScanReviewScreen() {
             {AVAILABLE_TARGET_MONTHS.map((m) => {
               const isSelected = m.id === selectedTargetMonthId;
               const isDetectedFromNote = m.id === detectedInvoiceMonthId;
-              const isCurrent = m.id === '2026-11';
+              const isCurrent = m.id === getCurrentYearMonthId();
 
               return (
                 <TouchableOpacity

@@ -18,7 +18,9 @@ describe('nfceParser - Extração de QR Code da Nota Fiscal (SEFAZ)', () => {
   it('deve extrair a chave de acesso de 44 dígitos de uma URL SEFAZ válida', async () => {
     const sampleUrl =
       'https://www.fazenda.sp.gov.br/nfce/qrcode?p=35261012345678000190650010000001231000001234|2|1|1|A1B2C3';
-    const result = await parseNfceQrCode(sampleUrl);
+    const result = await parseNfceQrCode(sampleUrl, {
+      allowDemoFallback: true,
+    });
 
     assert.equal(
       result.accessKey,

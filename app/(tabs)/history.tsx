@@ -51,7 +51,9 @@ export default function HistoryScreen() {
   } = useShoppingStore();
 
   const [activeTab, setActiveTab] = useState<TabView>('dashboard');
-  const [selectedChartMonthId, setSelectedChartMonthId] = useState<string>('2026-11');
+  const [selectedChartMonthId, setSelectedChartMonthId] = useState<string>(
+    months[0]?.id || '2026-11'
+  );
   const [selectedProductIndex, setSelectedProductIndex] = useState<number>(0);
   const [searchQuery, setSearchQuery] = useState<string>('');
   const [filterMonthId, setFilterMonthId] = useState<string>('all');

@@ -27,7 +27,6 @@ import {
   Flashlight,
   VideoOff,
   CheckCircle2,
-  KeyRound,
   AlertTriangle,
   X,
   ExternalLink,
@@ -39,6 +38,7 @@ import { useRouter } from 'expo-router';
 import {
   useShoppingStore,
   AVAILABLE_TARGET_MONTHS,
+  getMonthMetadata,
 } from '../../src/store/shoppingStore';
 import {
   parseNfceQrCode,
@@ -53,9 +53,6 @@ import {
   parseSefazContentWithGemini,
   takeCupomPhoto,
   pickCupomFromGallery,
-  getEffectiveGeminiApiKey,
-  saveCustomGeminiApiKey,
-  testGeminiApiKeyConnection,
 } from '../../src/services/geminiOcrService';
 import {
   triggerSuccessHaptic,
@@ -85,16 +82,6 @@ export default function ScannerScreen() {
   const [qrWarningMessage, setQrWarningMessage] = useState<string | null>(null);
   const [cameraMountError, setCameraMountError] = useState<string | null>(null);
 
-  // Modal de Configuração e Teste da Chave Gemini IA
-  const [apiKeyModalOpen, setApiKeyModalOpen] = useState<boolean>(false);
-  const [apiKeyInput, setApiKeyInput] = useState<string>('');
-  const [hasValidGeminiKey, setHasValidGeminiKey] = useState<boolean>(false);
-  const [isTestingKey, setIsTestingKey] = useState<boolean>(false);
-  const [keyTestFeedback, setKeyTestFeedback] = useState<{
-    ok: boolean;
-    message: string;
-  } | null>(null);
-
   // Modal para Resolver CAPTCHA da SEFAZ (Abre SEFAZ + Extrai Texto Colado)
   const [captchaModalOpen, setCaptchaModalOpen] = useState<boolean>(false);
   const [pendingCaptchaScan, setPendingCaptchaScan] =
@@ -109,41 +96,6 @@ export default function ScannerScreen() {
     count: 0,
     ts: 0,
   });
-
-  useEffect(() => {
-    getEffectiveGeminiApiKey().then((k) => {
-      if (k) {
-        setApiKeyInput(k);
-        setHasValidGeminiKey(k.startsWith('AIza') || k.startsWith('AQ.'));
-      }
-    });
-  }, []);
-
-  const handleSaveAndTestApiKey = async () => {
-    const trimmed = apiKeyInput.trim();
-    await saveCustomGeminiApiKey(trimmed);
-    setHasValidGeminiKey(
-      trimmed.startsWith('AIza') || trimmed.startsWith('AQ.')
-    );
-
-    if (!trimmed) {
-      setKeyTestFeedback({
-        ok: false,
-        message: 'Chave removida.',
-      });
-      return;
-    }
-
-    setIsTestingKey(true);
-    setKeyTestFeedback(null);
-    const testRes = await testGeminiApiKeyConnection(trimmed);
-    setIsTestingKey(false);
-    setKeyTestFeedback(testRes);
-
-    if (testRes.ok) {
-      triggerSuccessHaptic();
-    }
-  };
 
   const handleEnableCamera = async () => {
     triggerSelectionHaptic();
@@ -422,22 +374,8 @@ export default function ScannerScreen() {
       });
     } catch (err: any) {
       setIsProcessing(false);
-      if (
-        err?.code === 'MISSING_API_KEY' ||
-        err?.code === 'INVALID_API_KEY'
-      ) {
-        Alert.alert('Configurar Chave Gemini IA', err.message, [
-          {
-            text: 'Configurar Chave Agora',
-            onPress: () => setApiKeyModalOpen(true),
-          },
-          { text: 'Depois', style: 'cancel' },
-        ]);
-        return;
-      }
-
       Alert.alert(
-        'Não Foi Possível Ler a Nota',
+        'Leitura do Cupom Fiscal',
         err?.message || 'Falha ao analisar a foto do cupom com o Gemini.'
       );
     }
@@ -470,22 +408,8 @@ export default function ScannerScreen() {
       });
     } catch (err: any) {
       setIsProcessing(false);
-      if (
-        err?.code === 'MISSING_API_KEY' ||
-        err?.code === 'INVALID_API_KEY'
-      ) {
-        Alert.alert('Configurar Chave Gemini IA', err.message, [
-          {
-            text: 'Configurar Chave Agora',
-            onPress: () => setApiKeyModalOpen(true),
-          },
-          { text: 'Depois', style: 'cancel' },
-        ]);
-        return;
-      }
-
       Alert.alert(
-        'Não Foi Possível Ler a Imagem',
+        'Leitura do Cupom Fiscal',
         err?.message || 'Falha ao analisar a imagem do cupom.'
       );
     }
@@ -533,20 +457,6 @@ export default function ScannerScreen() {
       });
     } catch (err: any) {
       setIsProcessing(false);
-      if (
-        err?.code === 'MISSING_API_KEY' ||
-        err?.code === 'INVALID_API_KEY'
-      ) {
-        Alert.alert('Configurar Chave Gemini IA', err.message, [
-          {
-            text: 'Configurar Chave Agora',
-            onPress: () => setApiKeyModalOpen(true),
-          },
-          { text: 'Depois', style: 'cancel' },
-        ]);
-        return;
-      }
-
       Alert.alert(
         'Falha ao Ler public/nfc.jpeg com IA',
         err?.message || 'Erro ao comunicar com o Gemini Vision.'
@@ -607,40 +517,6 @@ export default function ScannerScreen() {
         </View>
 
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <TouchableOpacity
-            testID="btn-open-api-key-modal"
-            activeOpacity={0.7}
-            onPress={() => {
-              setKeyTestFeedback(null);
-              setApiKeyModalOpen(true);
-            }}
-            style={{
-              backgroundColor: hasValidGeminiKey ? '#F3E8FF' : '#FEF3C7',
-              borderColor: hasValidGeminiKey ? '#DDD6FE' : '#FDE68A',
-              borderWidth: 1,
-              paddingHorizontal: 9,
-              paddingVertical: 6,
-              borderRadius: 999,
-              flexDirection: 'row',
-              alignItems: 'center',
-            }}
-          >
-            <KeyRound
-              size={13}
-              color={hasValidGeminiKey ? '#7C3AED' : '#D97706'}
-            />
-            <Text
-              style={{
-                color: hasValidGeminiKey ? '#6D28D9' : '#B45309',
-                fontSize: 11,
-                fontFamily: 'SpaceGrotesk_700Bold',
-                marginLeft: 4,
-              }}
-            >
-              Chave IA
-            </Text>
-          </TouchableOpacity>
-
           <TouchableOpacity
             testID="btn-enable-camera"
             activeOpacity={0.7}
@@ -823,7 +699,7 @@ export default function ScannerScreen() {
               }}
             >
               {AVAILABLE_TARGET_MONTHS.find((m) => m.id === targetScanMonthId)
-                ?.label || 'Novembro / 2026'}
+                ?.label || getMonthMetadata(targetScanMonthId).label}
             </Text>
           </View>
 
@@ -1282,38 +1158,6 @@ export default function ScannerScreen() {
                   SEFAZ pediu CAPTCHA? Abrir & Colar Nota
                 </Text>
               </TouchableOpacity>
-
-              <TouchableOpacity
-                testID="btn-simulate-nfce"
-                activeOpacity={0.8}
-                disabled={isProcessing}
-                onPress={() => handleScanNfceQr(undefined, true)}
-                style={{
-                  backgroundColor: '#F8FAFC',
-                  borderWidth: 1,
-                  borderColor: '#CBD5E1',
-                  paddingVertical: 10,
-                  paddingHorizontal: 14,
-                  borderRadius: 14,
-                  alignItems: 'center',
-                  justifyContent: 'center',
-                  flexDirection: 'row',
-                }}
-              >
-                <QrCode size={15} color="#475569" />
-                <Text
-                  numberOfLines={1}
-                  adjustsFontSizeToFit
-                  style={{
-                    color: '#475569',
-                    fontSize: 12,
-                    fontFamily: 'SpaceGrotesk_700Bold',
-                    marginLeft: 6,
-                  }}
-                >
-                  Carregar Nota de Demonstração (Teste)
-                </Text>
-              </TouchableOpacity>
             </View>
           ) : (
             <View style={{ gap: 8 }}>
@@ -1680,148 +1524,6 @@ export default function ScannerScreen() {
                 </Text>
               </TouchableOpacity>
             </ScrollView>
-          </View>
-        </KeyboardAvoidingView>
-      </Modal>
-
-      {/* ================= MODAL 2: CONFIGURAR E TESTAR CHAVE DA API GEMINI ================= */}
-      <Modal
-        visible={apiKeyModalOpen}
-        animationType="fade"
-        transparent={true}
-        onRequestClose={() => setApiKeyModalOpen(false)}
-      >
-        <KeyboardAvoidingView
-          behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
-          style={{
-            flex: 1,
-            backgroundColor: 'rgba(15, 23, 42, 0.55)',
-            justifyContent: 'center',
-            paddingHorizontal: 20,
-          }}
-        >
-          <View
-            style={{
-              backgroundColor: '#FFFFFF',
-              borderRadius: 24,
-              padding: 20,
-              borderWidth: 1,
-              borderColor: '#E2E8F0',
-            }}
-          >
-            <View
-              style={{
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                marginBottom: 12,
-              }}
-            >
-              <View style={{ flexDirection: 'row', alignItems: 'center' }}>
-                <KeyRound size={20} color="#7C3AED" />
-                <Text
-                  style={{
-                    color: '#0F172A',
-                    fontSize: 17,
-                    fontFamily: 'SpaceGrotesk_700Bold',
-                    marginLeft: 8,
-                  }}
-                >
-                  Chave da API Gemini
-                </Text>
-              </View>
-              <TouchableOpacity onPress={() => setApiKeyModalOpen(false)}>
-                <X size={20} color="#64748B" />
-              </TouchableOpacity>
-            </View>
-
-            <Text
-              style={{
-                color: '#475569',
-                fontSize: 12,
-                fontFamily: 'SpaceGrotesk_400Regular',
-                lineHeight: 18,
-                marginBottom: 12,
-              }}
-            >
-              Cole abaixo sua chave gratuita do{' '}
-              <Text style={{ fontFamily: 'SpaceGrotesk_700Bold', color: '#0F172A' }}>
-                Google AI Studio (aistudio.google.com — começa com AIza...)
-              </Text>{' '}
-              ou Vertex AI (`AQ...`). O app descobre automaticamente o modelo disponível na sua conta para evitar erro 404.
-            </Text>
-
-            <TextInput
-              value={apiKeyInput}
-              onChangeText={setApiKeyInput}
-              placeholder="Ex: AIzaSyB..."
-              placeholderTextColor="#94A3B8"
-              autoCapitalize="none"
-              autoCorrect={false}
-              style={{
-                backgroundColor: '#F8FAFC',
-                borderWidth: 1,
-                borderColor: '#CBD5E1',
-                borderRadius: 12,
-                paddingHorizontal: 14,
-                paddingVertical: 12,
-                fontSize: 13,
-                fontFamily: 'SpaceGrotesk_500Medium',
-                color: '#0F172A',
-                marginBottom: 12,
-              }}
-            />
-
-            {keyTestFeedback && (
-              <View
-                style={{
-                  backgroundColor: keyTestFeedback.ok ? '#ECFDF5' : '#FEF2F2',
-                  borderWidth: 1,
-                  borderColor: keyTestFeedback.ok ? '#A7F3D0' : '#FECACA',
-                  borderRadius: 12,
-                  padding: 10,
-                  marginBottom: 12,
-                }}
-              >
-                <Text
-                  style={{
-                    color: keyTestFeedback.ok ? '#065F46' : '#991B1B',
-                    fontSize: 12,
-                    fontFamily: 'SpaceGrotesk_600SemiBold',
-                  }}
-                >
-                  {keyTestFeedback.message}
-                </Text>
-              </View>
-            )}
-
-            <TouchableOpacity
-              activeOpacity={0.8}
-              disabled={isTestingKey}
-              onPress={handleSaveAndTestApiKey}
-              style={{
-                backgroundColor: '#7C3AED',
-                paddingVertical: 14,
-                borderRadius: 14,
-                alignItems: 'center',
-                justifyContent: 'center',
-                flexDirection: 'row',
-              }}
-            >
-              {isTestingKey ? (
-                <ActivityIndicator size="small" color="#FFFFFF" />
-              ) : (
-                <Text
-                  style={{
-                    color: '#FFFFFF',
-                    fontSize: 14,
-                    fontFamily: 'SpaceGrotesk_700Bold',
-                  }}
-                >
-                  Salvar e Testar Conexão da Chave
-                </Text>
-              )}
-            </TouchableOpacity>
           </View>
         </KeyboardAvoidingView>
       </Modal>
