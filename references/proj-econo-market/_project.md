@@ -38,6 +38,7 @@ last_updated: "2026-10-31T00:52:00Z"
 | **Dashboard & Histórico** | [[dashboard-analitico-e-historico-interativo]] | Gráfico 6 meses, Raio-X de produtos, comparativo flexível e comprovantes interativos |
 | **Monetização, IA & Supabase** | [[monetizacao-ia-e-arquitetura-supabase]] | Comparativo Supabase vs MongoDB, Edge Functions para Gemini IA, planos Freemium e Waze de Preços |
 | **Roadmap Médio Prazo (Waze)** | [[roadmap-waze-dos-supermercados]] | Especificação do comparador geolocalizado "Onde minha lista sai mais barata hoje" + Entity Resolution |
+| **Produtos Canônicos & Edge IA** | [[produtos-canonicos-aliases-e-edge-function]] | Deduplicação entre mercados (EAN vs balança, `product_aliases`, normalizador PDV) e Edge Function `/scan-receipt` |
 | **Landing Page Web** | `econo-market-lp` | React 19 + Vite 6 + Tailwind CSS com simulador interativo ao vivo |
 
 ---
