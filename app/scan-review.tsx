@@ -14,6 +14,7 @@ import {
   Store,
   Calendar,
   Barcode,
+  Link2,
 } from 'lucide-react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import {
@@ -29,6 +30,8 @@ import {
 import { PriceBadge } from '../src/components/PriceBadge';
 import Animated, { FadeInDown, FadeOutLeft } from 'react-native-reanimated';
 import { LAYOUT_SPRING } from '../src/components/motion/MotionPrimitives';
+import { resolveCanonicalProduct } from '../src/services/productNormalizer';
+import { publishAnonymousReceiptToSupabase } from '../src/services/basketRadarService';
 import { formatCurrencyBRL } from '../src/services/pricingService';
 import {
   triggerSuccessHaptic,
@@ -51,6 +54,9 @@ export default function ScanReviewScreen() {
     importScannedInvoice,
     targetScanMonthId,
     setTargetScanMonthId,
+    getCanonicalCatalog,
+    productAliases,
+    registerProductAlias,
   } = useShoppingStore();
 
   const initialData: ScannedInvoiceResult = params.data
@@ -66,6 +72,17 @@ export default function ScanReviewScreen() {
   const detectedInvoiceMonthId = extractYearMonthFromDate(initialData.date);
 
   const [items, setItems] = useState<ScannedInvoiceItem[]>(initialData.items);
+  const [dismissedSuggestions, setDismissedSuggestions] = useState<
+    Record<string, boolean>
+  >({});
+  const [rawNameByItemId] = useState<Record<string, string>>(() => {
+    const map: Record<string, string> = {};
+    for (const it of initialData.items) {
+      map[it.id] = it.name;
+    }
+    return map;
+  });
+  const catalog = getCanonicalCatalog();
   const [storeName] = useState(initialData.storeName);
   const [date] = useState(initialData.date);
   const [selectedTargetMonthId, setSelectedTargetMonthId] = useState<string>(
@@ -82,6 +99,35 @@ export default function ScanReviewScreen() {
     setItems((prev) => prev.filter((i) => i.id !== id));
   };
 
+  const handleLinkAlias = (
+    item: ScannedInvoiceItem,
+    canonicalName: string,
+    matchedPreviousPrice?: number
+  ) => {
+    triggerSuccessHaptic();
+    const originalRaw = rawNameByItemId[item.id] || item.name;
+    registerProductAlias({
+      rawName: originalRaw,
+      canonicalName,
+      unit: item.unit,
+      storeName,
+      storeCnpj: initialData.cnpjFormatted,
+      confidence: 1,
+    });
+    setItems((prev) =>
+      prev.map((it) =>
+        it.id === item.id
+          ? {
+              ...it,
+              name: canonicalName,
+              previousPrice: it.previousPrice ?? matchedPreviousPrice,
+            }
+          : it
+      )
+    );
+    setDismissedSuggestions((prev) => ({ ...prev, [item.id]: true }));
+  };
+
   const handleConfirmAndSave = () => {
     triggerSuccessHaptic();
     setTargetScanMonthId(selectedTargetMonthId);
@@ -94,6 +140,19 @@ export default function ScanReviewScreen() {
       },
       selectedTargetMonthId
     );
+    // Telemetria anônima para o Radar Coletivo no Supabase (quando configurado no .env)
+    void publishAnonymousReceiptToSupabase({
+      storeCnpj: initialData.cnpjFormatted,
+      storeName,
+      origin: initialData.origin,
+      items: items.map((it) => ({
+        rawName: rawNameByItemId[it.id] || it.name,
+        canonicalName: it.name,
+        unit: it.unit,
+        unitPrice: it.unitPrice,
+        barcode: it.barcode,
+      })),
+    });
 
     Alert.alert(
       `Salvo em ${targetMonthMeta.label}! 🎉`,
@@ -453,7 +512,26 @@ export default function ScanReviewScreen() {
 
         {/* Lista de Itens Encontrados */}
         <View style={{ gap: 10 }}>
-          {items.map((item, idx) => (
+          {items.map((item, idx) => {
+            const matchSuggestion = !dismissedSuggestions[item.id]
+              ? resolveCanonicalProduct(
+                  {
+                    rawName: item.name,
+                    unit: item.unit,
+                    barcode: item.barcode,
+                    storeName,
+                    storeCnpj: initialData.cnpjFormatted,
+                  },
+                  catalog,
+                  productAliases
+                )
+              : null;
+
+            const showAliasChip =
+              matchSuggestion?.needsConfirmation &&
+              matchSuggestion.canonicalName !== item.name;
+
+            return (
             <Animated.View
               key={item.id}
               entering={FadeInDown.delay(Math.min(idx * 40, 400)).duration(260)}
@@ -462,14 +540,18 @@ export default function ScanReviewScreen() {
               style={{
                 backgroundColor: '#FFFFFF',
                 borderWidth: 1,
-                borderColor: '#E2E8F0',
+                borderColor: showAliasChip ? '#A7F3D0' : '#E2E8F0',
                 borderRadius: 16,
                 padding: 14,
-                flexDirection: 'row',
-                alignItems: 'center',
-                justifyContent: 'space-between',
               }}
             >
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
               <View style={{ flex: 1, marginRight: 10 }}>
                 <Text
                   numberOfLines={2}
@@ -534,8 +616,108 @@ export default function ScanReviewScreen() {
                   <Trash2 size={16} color="#94A3B8" />
                 </TouchableOpacity>
               </View>
+              </View>
+
+              {showAliasChip && matchSuggestion && (
+                <View
+                  style={{
+                    marginTop: 10,
+                    paddingTop: 10,
+                    borderTopWidth: 1,
+                    borderTopColor: '#F1F5F9',
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      flexDirection: 'row',
+                      alignItems: 'center',
+                      flex: 1,
+                      gap: 6,
+                    }}
+                  >
+                    <Link2 size={14} color="#059669" />
+                    <Text
+                      numberOfLines={2}
+                      style={{
+                        color: '#334155',
+                        fontSize: 11,
+                        fontFamily: 'SpaceGrotesk_500Medium',
+                        flex: 1,
+                      }}
+                    >
+                      Mesmo que{' '}
+                      <Text
+                        style={{
+                          color: '#047857',
+                          fontFamily: 'SpaceGrotesk_700Bold',
+                        }}
+                      >
+                        {matchSuggestion.canonicalName}
+                      </Text>
+                      ?
+                    </Text>
+                  </View>
+
+                  <View style={{ flexDirection: 'row', gap: 6 }}>
+                    <TouchableOpacity
+                      onPress={() =>
+                        handleLinkAlias(
+                          item,
+                          matchSuggestion.canonicalName,
+                          matchSuggestion.matchedEntry?.lastPrice
+                        )
+                      }
+                      style={{
+                        backgroundColor: '#059669',
+                        paddingHorizontal: 10,
+                        paddingVertical: 5,
+                        borderRadius: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: '#FFFFFF',
+                          fontSize: 11,
+                          fontFamily: 'SpaceGrotesk_700Bold',
+                        }}
+                      >
+                        Vincular
+                      </Text>
+                    </TouchableOpacity>
+                    <TouchableOpacity
+                      onPress={() =>
+                        setDismissedSuggestions((prev) => ({
+                          ...prev,
+                          [item.id]: true,
+                        }))
+                      }
+                      style={{
+                        backgroundColor: '#F1F5F9',
+                        paddingHorizontal: 8,
+                        paddingVertical: 5,
+                        borderRadius: 8,
+                      }}
+                    >
+                      <Text
+                        style={{
+                          color: '#64748B',
+                          fontSize: 11,
+                          fontFamily: 'SpaceGrotesk_600SemiBold',
+                        }}
+                      >
+                        Separar
+                      </Text>
+                    </TouchableOpacity>
+                  </View>
+                </View>
+              )}
             </Animated.View>
-          ))}
+            );
+          })}
         </View>
       </ScrollView>
 

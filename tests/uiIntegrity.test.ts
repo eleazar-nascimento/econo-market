@@ -63,6 +63,7 @@ describe('UI & Arquitetura Mobile - Guardrails React 19.3 + Expo 58', () => {
       'app/(tabs)/history.tsx',
       'app/purchase-detail.tsx',
       'app/scan-review.tsx',
+      'app/basket-radar.tsx',
     ];
 
     for (const route of requiredRoutes) {

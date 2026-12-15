@@ -167,6 +167,7 @@ describe('E2E User Journeys - Fluxos Ponta a Ponta do Usuário', () => {
           'btn-clear-cart',
           'btn-scan-checkout',
           'btn-replay-onboarding',
+          'btn-open-basket-radar',
         ],
       },
       {

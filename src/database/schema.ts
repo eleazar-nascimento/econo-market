@@ -1,7 +1,7 @@
 import { appSchema, tableSchema } from '@nozbe/watermelondb';
 
 export const schema = appSchema({
-  version: 1,
+  version: 2,
   tables: [
     tableSchema({
       name: 'products',
@@ -68,6 +68,20 @@ export const schema = appSchema({
         { name: 'unit_price', type: 'number' },
         { name: 'total_price', type: 'number' },
         { name: 'price_change_percent', type: 'number', isOptional: true },
+        { name: 'created_at', type: 'number' },
+        { name: 'updated_at', type: 'number' },
+      ],
+    }),
+    tableSchema({
+      name: 'product_aliases',
+      columns: [
+        { name: 'canonical_product_id', type: 'string', isIndexed: true },
+        { name: 'raw_name', type: 'string' },
+        { name: 'normalized_name', type: 'string', isIndexed: true },
+        { name: 'store_cnpj', type: 'string', isOptional: true, isIndexed: true },
+        { name: 'store_name', type: 'string', isOptional: true },
+        { name: 'unit', type: 'string' },
+        { name: 'confidence', type: 'number' },
         { name: 'created_at', type: 'number' },
         { name: 'updated_at', type: 'number' },
       ],

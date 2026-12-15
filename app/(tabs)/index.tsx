@@ -24,6 +24,8 @@ import {
   Database,
   TrendingDown,
   Sparkles,
+  MapPin,
+  ChevronRight,
 } from 'lucide-react-native';
 import { Href, useLocalSearchParams, useRouter } from 'expo-router';
 import { useShoppingStore } from '../../src/store/shoppingStore';
@@ -482,6 +484,77 @@ export default function ShoppingListScreen() {
                 progress={total > 0 ? (checked / total) * 100 : 0}
               />
             </View>
+
+            {/* Botão Direto para o Radar de Supermercados ("Waze dos Supermercados") */}
+            {items.length > 0 && (
+              <TouchableOpacity
+                testID="btn-open-basket-radar"
+                activeOpacity={0.82}
+                onPress={() => {
+                  triggerSelectionHaptic();
+                  router.push('/basket-radar' as Href);
+                }}
+                style={{
+                  backgroundColor: '#ECFDF5',
+                  borderWidth: 1,
+                  borderColor: '#A7F3D0',
+                  borderRadius: 16,
+                  paddingHorizontal: 14,
+                  paddingVertical: 12,
+                  marginBottom: 16,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <View
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    flex: 1,
+                    marginRight: 8,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 34,
+                      height: 34,
+                      borderRadius: 11,
+                      backgroundColor: '#059669',
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      marginRight: 10,
+                    }}
+                  >
+                    <MapPin size={17} color="#FFFFFF" />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: '#065F46',
+                        fontSize: 13,
+                        fontFamily: 'SpaceGrotesk_700Bold',
+                      }}
+                    >
+                      Onde minha lista sai mais barata hoje?
+                    </Text>
+                    <Text
+                      numberOfLines={1}
+                      style={{
+                        color: '#047857',
+                        fontSize: 11,
+                        fontFamily: 'SpaceGrotesk_500Medium',
+                        marginTop: 1,
+                      }}
+                    >
+                      Simular cesta nos supermercados da região
+                    </Text>
+                  </View>
+                </View>
+                <ChevronRight size={18} color="#059669" />
+              </TouchableOpacity>
+            )}
 
             {items.length === 0 ? (
               /* Estado Vazio quando a Base foi Zerada */

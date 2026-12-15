@@ -1,6 +1,12 @@
 import { create } from 'zustand';
 import type { ShoppingItemUI } from '../components/ShoppingListItemCard';
 import type { ScannedInvoiceResult } from '../services/nfceParser';
+import {
+  type CanonicalCatalogEntry,
+  type ProductAliasRecord,
+  normalizePdvDescription,
+  resolveCanonicalProduct,
+} from '../services/productNormalizer.ts';
 
 export interface MonthRecord {
   id: string; // '2026-11'
@@ -184,12 +190,21 @@ interface ShoppingState {
   months: MonthRecord[];
   purchases: HistoricalPurchase[];
   trackedProducts: TrackedProductPrice[];
+  productAliases: ProductAliasRecord[];
 
   // Ações da Lista e Banco de Dados
   toggleCheck: (id: string) => void;
   addItem: (item: Omit<ShoppingItemUI, 'id' | 'isChecked'>) => void;
   removeItem: (id: string) => void;
   clearChecked: () => void;
+  registerProductAlias: (alias: {
+    rawName: string;
+    canonicalName: string;
+    unit: string;
+    storeName?: string;
+    storeCnpj?: string;
+    confidence?: number;
+  }) => void;
   importScannedInvoice: (
     result: ScannedInvoiceResult,
     targetMonthId?: string
@@ -206,6 +221,7 @@ interface ShoppingState {
   getMonthById: (id: string) => MonthRecord | undefined;
   getPurchasesByMonth: (monthId: string) => HistoricalPurchase[];
   getMonthlyAverages: () => { average: number; highestMonth: MonthRecord; lowestMonth: MonthRecord };
+  getCanonicalCatalog: () => CanonicalCatalogEntry[];
 }
 
 // Histórico de 6 meses de Cesta Básica
@@ -640,6 +656,79 @@ export const useShoppingStore = create<ShoppingState>((set, get) => {
     months: MONTHS_DATA,
     purchases: PURCHASES_DATA,
     trackedProducts: TRACKED_PRODUCTS_DATA,
+    productAliases: [],
+
+    registerProductAlias: ({
+      rawName,
+      canonicalName,
+      unit,
+      storeName,
+      storeCnpj,
+      confidence = 1,
+    }) => {
+      const normalizedRawName = normalizePdvDescription(rawName);
+      if (!normalizedRawName || !canonicalName.trim()) return;
+      set((state) => {
+        const filtered = state.productAliases.filter(
+          (a) =>
+            !(
+              a.normalizedRawName === normalizedRawName &&
+              (a.storeCnpj || '') === (storeCnpj || '') &&
+              (a.storeName || '') === (storeName || '')
+            )
+        );
+        return {
+          productAliases: [
+            {
+              id: `alias-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
+              canonicalName: canonicalName.trim(),
+              rawName: rawName.trim(),
+              normalizedRawName,
+              storeName,
+              storeCnpj,
+              unit: unit.toUpperCase(),
+              confidence,
+              createdAt: Date.now(),
+            },
+            ...filtered,
+          ],
+        };
+      });
+    },
+
+    getCanonicalCatalog: () => {
+      const state = get();
+      const map = new Map<string, CanonicalCatalogEntry>();
+
+      for (const p of state.purchases) {
+        for (const item of p.items) {
+          const key = `${normalizePdvDescription(item.name)}::${item.unit.toUpperCase()}`;
+          if (!map.has(key)) {
+            map.set(key, {
+              name: item.name,
+              unit: item.unit,
+              barcode: item.barcode,
+              lastPrice: item.unitPrice,
+              category: item.category,
+            });
+          }
+        }
+      }
+
+      for (const item of state.items) {
+        const key = `${normalizePdvDescription(item.name)}::${item.unit.toUpperCase()}`;
+        if (!map.has(key)) {
+          map.set(key, {
+            name: item.name,
+            unit: item.unit,
+            lastPrice: item.price,
+            category: item.category,
+          });
+        }
+      }
+
+      return Array.from(map.values());
+    },
 
     toggleCheck: (id: string) => {
       set((state) => ({
@@ -731,12 +820,30 @@ export const useShoppingStore = create<ShoppingState>((set, get) => {
       const targetMeta = getMonthMetadata(resolvedMonthId);
       const currentShortLabel = targetMeta.shortLabel;
 
-    // Procura preço anterior real na base histórica do usuário (por código de barras ou nome similar)
-    const findHistoricalPreviousPrice = (
+    // Procura preço anterior real na base histórica do usuário usando Produtos Canônicos + Aliases
+    const catalog = stateSnapshot.getCanonicalCatalog();
+    const resolveItemMatch = (
       name: string,
+      unit: string,
       barcode?: string
-    ): number | undefined => {
-      const normalized = name.toLowerCase().trim();
+    ) => {
+      const resolution = resolveCanonicalProduct(
+        {
+          rawName: name,
+          unit,
+          barcode,
+          storeName: result.storeName,
+          storeCnpj: result.cnpjFormatted,
+        },
+        catalog,
+        stateSnapshot.productAliases
+      );
+
+      const resolvedName = resolution.matched
+        ? resolution.canonicalName
+        : name;
+      const normalizedTarget = normalizePdvDescription(resolvedName);
+
       // Prioriza compras de outros meses para comparação entre meses
       const otherMonthPurchases = stateSnapshot.purchases.filter(
         (p) => p.monthId !== resolvedMonthId
@@ -748,27 +855,33 @@ export const useShoppingStore = create<ShoppingState>((set, get) => {
 
       for (const purchase of searchPool) {
         for (const pi of purchase.items) {
-          if (barcode && pi.barcode && pi.barcode === barcode) {
-            return pi.unitPrice;
+          if (barcode && pi.barcode && pi.barcode === barcode && !barcode.startsWith('2')) {
+            return { resolvedName, previousPrice: pi.unitPrice };
           }
-          if (pi.name.toLowerCase().trim() === normalized) {
-            return pi.unitPrice;
+          if (normalizePdvDescription(pi.name) === normalizedTarget) {
+            return { resolvedName, previousPrice: pi.unitPrice };
           }
         }
       }
       for (const existing of stateSnapshot.items) {
-        if (existing.name.toLowerCase().trim() === normalized) {
-          return existing.price;
+        if (normalizePdvDescription(existing.name) === normalizedTarget) {
+          return { resolvedName, previousPrice: existing.price };
         }
       }
-      return undefined;
+      return {
+        resolvedName,
+        previousPrice: resolution.matchedEntry?.lastPrice,
+      };
     };
 
-    const enrichedScannedItems = result.items.map((i) => ({
-      ...i,
-      previousPrice:
-        i.previousPrice ?? findHistoricalPreviousPrice(i.name, i.barcode),
-    }));
+    const enrichedScannedItems = result.items.map((i) => {
+      const match = resolveItemMatch(i.name, i.unit, i.barcode);
+      return {
+        ...i,
+        name: match.resolvedName,
+        previousPrice: i.previousPrice ?? match.previousPrice,
+      };
+    });
 
     const newPurchase: HistoricalPurchase = {
       id: `purchase-${Date.now()}`,
