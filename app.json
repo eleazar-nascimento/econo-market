@@ -50,6 +50,12 @@
         {
           "photosPermission": "O EconoMarket acessa fotos para processar cupons fiscais salvos."
         }
+      ],
+      [
+        "expo-location",
+        {
+          "locationWhenInUsePermission": "O EconoMarket usa sua localização para calcular a distância real até os supermercados mais baratos perto de você."
+        }
       ]
     ],
     "experiments": {

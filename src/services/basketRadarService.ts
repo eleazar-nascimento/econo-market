@@ -571,6 +571,45 @@ export async function publishAnonymousReceiptToSupabase(payload: {
         }),
       }
     );
+
+    if (resp.ok) {
+      // Dispara em segundo plano a geocodificação da filial pelo CNPJ (1x por loja)
+      void triggerStoreGeocodeInSupabase(payload.storeCnpj, payload.storeName);
+    }
+
+    return resp.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Aciona a Edge Function `geocode-store` no Supabase para resolver o endereço e
+ * coordenada PostGIS de um CNPJ recém-escaneado (cache permanente de 1x por loja).
+ */
+export async function triggerStoreGeocodeInSupabase(
+  storeCnpj: string,
+  storeName?: string
+): Promise<boolean> {
+  if (!isSupabaseConfigured()) return false;
+  const cleanCnpj = storeCnpj.replace(/\D/g, '');
+  if (cleanCnpj.length !== 14) return false;
+
+  const baseUrl = process.env.EXPO_PUBLIC_SUPABASE_URL!.replace(/\/$/, '');
+  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY!;
+
+  try {
+    const resp = await fetch(`${baseUrl}/functions/v1/geocode-store`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        apikey: anonKey,
+      },
+      body: JSON.stringify({
+        cnpj: cleanCnpj,
+        storeName,
+      }),
+    });
     return resp.ok;
   } catch {
     return false;

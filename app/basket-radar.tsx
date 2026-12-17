@@ -1,5 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { View, Text, ScrollView, TouchableOpacity } from 'react-native';
+import { View, Text, ScrollView, TouchableOpacity, TextInput } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useRouter } from 'expo-router';
 import {
@@ -15,6 +15,7 @@ import {
   QrCode,
   Wifi,
   WifiOff,
+  Crosshair,
 } from 'lucide-react-native';
 import { useShoppingStore } from '../src/store/shoppingStore';
 import {
@@ -24,6 +25,12 @@ import {
   isSupabaseConfigured,
   simulateBasketAcrossStores,
 } from '../src/services/basketRadarService';
+import {
+  UserLocationPoint,
+  geocodeBrazilianCep,
+  getSavedUserLocation,
+  requestDeviceLocation,
+} from '../src/services/locationService';
 import { formatCurrencyBRL } from '../src/services/pricingService';
 import {
   AnimatedCurrency,
@@ -49,11 +56,83 @@ export default function BasketRadarScreen() {
     null
   );
   const [isLoadingCloud, setIsLoadingCloud] = useState<boolean>(false);
+  const [userLocation, setUserLocation] = useState<UserLocationPoint | null>(
+    null
+  );
+  const [isLocating, setIsLocating] = useState<boolean>(false);
+  const [showCepInput, setShowCepInput] = useState<boolean>(false);
+  const [cepText, setCepText] = useState<string>('');
+  const [cepError, setCepError] = useState<string | null>(null);
 
   const supabaseActive = isSupabaseConfigured();
 
+  // Obtém localização real do celular (GPS) ou última salva; exibe campo de CEP se negado
   useEffect(() => {
-    if (!supabaseActive || items.length === 0) {
+    let mounted = true;
+
+    async function initLocation() {
+      setIsLocating(true);
+      const saved = await getSavedUserLocation();
+      if (mounted && saved) {
+        setUserLocation(saved);
+      }
+
+      const { location, permissionDenied } = await requestDeviceLocation();
+      if (!mounted) return;
+
+      if (location) {
+        setUserLocation(location);
+        setShowCepInput(false);
+      } else if (!saved && permissionDenied) {
+        setShowCepInput(true);
+      }
+      setIsLocating(false);
+    }
+
+    void initLocation();
+
+    return () => {
+      mounted = false;
+    };
+  }, []);
+
+  const handleRefreshGps = async () => {
+    triggerSelectionHaptic();
+    setIsLocating(true);
+    setCepError(null);
+    const { location, permissionDenied } = await requestDeviceLocation();
+    if (location) {
+      setUserLocation(location);
+      setShowCepInput(false);
+      triggerSuccessHaptic();
+    } else if (permissionDenied) {
+      setShowCepInput(true);
+    }
+    setIsLocating(false);
+  };
+
+  const handleApplyCep = async () => {
+    setCepError(null);
+    const clean = cepText.replace(/\D/g, '');
+    if (clean.length !== 8) {
+      setCepError('Digite um CEP válido com 8 números.');
+      return;
+    }
+    setIsLocating(true);
+    const resolved = await geocodeBrazilianCep(clean);
+    setIsLocating(false);
+    if (resolved) {
+      triggerSuccessHaptic();
+      setUserLocation(resolved);
+      setShowCepInput(false);
+      setCepText('');
+    } else {
+      setCepError('CEP não encontrado. Verifique os números e tente novamente.');
+    }
+  };
+
+  useEffect(() => {
+    if (!supabaseActive || items.length === 0 || !userLocation) {
       setCommunityObs(null);
       return;
     }
@@ -61,10 +140,9 @@ export default function BasketRadarScreen() {
     let mounted = true;
     setIsLoadingCloud(true);
 
-    // Coordenada padrão (pode ser substituída por expo-location no futuro)
     fetchNearbyObservationsFromSupabase({
-      latitude: -23.5505,
-      longitude: -46.6333,
+      latitude: userLocation.latitude,
+      longitude: userLocation.longitude,
       radiusKm,
       items,
     })
@@ -79,7 +157,7 @@ export default function BasketRadarScreen() {
     return () => {
       mounted = false;
     };
-  }, [supabaseActive, radiusKm, items]);
+  }, [supabaseActive, radiusKm, items, userLocation]);
 
   const localObs = useMemo(
     () => buildObservationsFromLocalPurchases(purchases, productAliases),
@@ -219,7 +297,7 @@ export default function BasketRadarScreen() {
         </View>
       </View>
 
-      {/* Seletor de Raio */}
+      {/* Barra de Localização Real (GPS / CEP) + Seletor de Raio */}
       <View
         style={{
           backgroundColor: '#FFFFFF',
@@ -227,55 +305,202 @@ export default function BasketRadarScreen() {
           paddingVertical: 10,
           borderBottomWidth: 1,
           borderBottomColor: '#F1F5F9',
-          flexDirection: 'row',
-          alignItems: 'center',
-          justifyContent: 'space-between',
+          gap: 10,
         }}
       >
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
-          <MapPin size={15} color="#059669" />
-          <Text
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            gap: 8,
+          }}
+        >
+          <View
             style={{
-              color: '#475569',
-              fontSize: 12,
-              fontFamily: 'SpaceGrotesk_600SemiBold',
+              flexDirection: 'row',
+              alignItems: 'center',
+              flex: 1,
+              gap: 6,
             }}
           >
-            Raio de busca:
-          </Text>
+            <Crosshair size={14} color="#059669" />
+            <Text
+              numberOfLines={1}
+              style={{
+                color: '#0F172A',
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_600SemiBold',
+                flex: 1,
+              }}
+            >
+              {isLocating
+                ? 'Obtendo localização real...'
+                : userLocation
+                ? userLocation.label
+                : 'Defina seu GPS ou CEP para medir distâncias'}
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            <TouchableOpacity
+              onPress={handleRefreshGps}
+              style={{
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: '#ECFDF5',
+                borderWidth: 1,
+                borderColor: '#A7F3D0',
+              }}
+            >
+              <Text
+                style={{
+                  color: '#047857',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                }}
+              >
+                GPS
+              </Text>
+            </TouchableOpacity>
+            <TouchableOpacity
+              onPress={() => {
+                triggerSelectionHaptic();
+                setShowCepInput((prev) => !prev);
+              }}
+              style={{
+                paddingHorizontal: 9,
+                paddingVertical: 4,
+                borderRadius: 8,
+                backgroundColor: '#F1F5F9',
+                borderWidth: 1,
+                borderColor: '#E2E8F0',
+              }}
+            >
+              <Text
+                style={{
+                  color: '#334155',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_700Bold',
+                }}
+              >
+                CEP
+              </Text>
+            </TouchableOpacity>
+          </View>
         </View>
 
-        <View style={{ flexDirection: 'row', gap: 6 }}>
-          {RADIUS_OPTIONS.map((km) => {
-            const active = radiusKm === km;
-            return (
-              <TouchableOpacity
-                key={km}
-                onPress={() => {
-                  triggerSelectionHaptic();
-                  setRadiusKm(km);
-                }}
+        {showCepInput && (
+          <View style={{ gap: 6 }}>
+            <View style={{ flexDirection: 'row', gap: 8 }}>
+              <TextInput
+                value={cepText}
+                onChangeText={setCepText}
+                placeholder="Digite seu CEP (ex: 29100-000)"
+                placeholderTextColor="#94A3B8"
+                keyboardType="numeric"
+                maxLength={9}
                 style={{
-                  paddingHorizontal: 12,
-                  paddingVertical: 5,
-                  borderRadius: 999,
-                  backgroundColor: active ? '#059669' : '#F1F5F9',
+                  flex: 1,
+                  backgroundColor: '#F8FAFC',
                   borderWidth: 1,
-                  borderColor: active ? '#059669' : '#E2E8F0',
+                  borderColor: '#CBD5E1',
+                  borderRadius: 10,
+                  paddingHorizontal: 12,
+                  paddingVertical: 8,
+                  color: '#0F172A',
+                  fontSize: 13,
+                  fontFamily: 'SpaceGrotesk_600SemiBold',
+                }}
+              />
+              <TouchableOpacity
+                onPress={handleApplyCep}
+                style={{
+                  backgroundColor: '#059669',
+                  paddingHorizontal: 14,
+                  borderRadius: 10,
+                  alignItems: 'center',
+                  justifyContent: 'center',
                 }}
               >
                 <Text
                   style={{
+                    color: '#FFFFFF',
                     fontSize: 12,
                     fontFamily: 'SpaceGrotesk_700Bold',
-                    color: active ? '#FFFFFF' : '#334155',
                   }}
                 >
-                  {km} km
+                  Usar
                 </Text>
               </TouchableOpacity>
-            );
-          })}
+            </View>
+            {cepError && (
+              <Text
+                style={{
+                  color: '#DC2626',
+                  fontSize: 11,
+                  fontFamily: 'SpaceGrotesk_500Medium',
+                }}
+              >
+                {cepError}
+              </Text>
+            )}
+          </View>
+        )}
+
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+          }}
+        >
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }}>
+            <MapPin size={15} color="#059669" />
+            <Text
+              style={{
+                color: '#475569',
+                fontSize: 12,
+                fontFamily: 'SpaceGrotesk_600SemiBold',
+              }}
+            >
+              Raio de busca:
+            </Text>
+          </View>
+
+          <View style={{ flexDirection: 'row', gap: 6 }}>
+            {RADIUS_OPTIONS.map((km) => {
+              const active = radiusKm === km;
+              return (
+                <TouchableOpacity
+                  key={km}
+                  onPress={() => {
+                    triggerSelectionHaptic();
+                    setRadiusKm(km);
+                  }}
+                  style={{
+                    paddingHorizontal: 12,
+                    paddingVertical: 5,
+                    borderRadius: 999,
+                    backgroundColor: active ? '#059669' : '#F1F5F9',
+                    borderWidth: 1,
+                    borderColor: active ? '#059669' : '#E2E8F0',
+                  }}
+                >
+                  <Text
+                    style={{
+                      fontSize: 12,
+                      fontFamily: 'SpaceGrotesk_700Bold',
+                      color: active ? '#FFFFFF' : '#334155',
+                    }}
+                  >
+                    {km} km
+                  </Text>
+                </TouchableOpacity>
+              );
+            })}
+          </View>
         </View>
       </View>
 
