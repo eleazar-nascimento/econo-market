@@ -326,6 +326,8 @@ export default function ScannerScreen() {
     try {
       let photoBase64: string | null = null;
 
+      // IMPORTANTE: NÃO chamar setIsProcessing(true) antes de takePictureAsync(),
+      // pois isProcessing desmonta o <CameraView> e causa "Failed to capture image" no Android!
       if (
         permission?.granted &&
         isCameraActive &&
@@ -333,17 +335,19 @@ export default function ScannerScreen() {
         cameraRef.current &&
         Platform.OS !== 'web'
       ) {
-        setIsProcessing(true);
-        setStatusMessage('Capturando imagem nítida do cupom...');
-        const captured = await cameraRef.current.takePictureAsync({
-          quality: 0.45,
-          base64: true,
-        });
-        photoBase64 = captured?.base64 || null;
+        try {
+          const captured = await cameraRef.current.takePictureAsync({
+            quality: 0.55,
+            base64: true,
+          });
+          photoBase64 = captured?.base64 || null;
+        } catch {
+          // Fallback automático para a câmera nativa do sistema (ImagePicker) se o CameraX falhar
+          photoBase64 = null;
+        }
       }
 
       if (!photoBase64) {
-        setIsProcessing(false);
         photoBase64 = await takeCupomPhoto();
       }
 
