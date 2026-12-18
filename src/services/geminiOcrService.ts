@@ -3,10 +3,58 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { ScannedInvoiceResult } from './nfceParser';
 
 const GEMINI_KEY_STORAGE_ID = '@economarket:gemini_api_key_v1';
-const DEFAULT_FALLBACK_KEY =
-  'AQ.Ab8RN6KQlJi4Q_eugZwqNemfjKsGCYHdE7ka2wKW6Mo24SCGgQ';
 
 let memoryCachedApiKey: string | null = null;
+
+function getSupabaseEdgeConfig(): { url: string; anonKey: string } | null {
+  const url = process.env.EXPO_PUBLIC_SUPABASE_URL?.trim().replace(/\/$/, '');
+  const anonKey = process.env.EXPO_PUBLIC_SUPABASE_ANON_KEY?.trim();
+  if (url && url.startsWith('http') && anonKey && anonKey.length > 20) {
+    return { url, anonKey };
+  }
+  return null;
+}
+
+async function callSupabaseScanReceiptEdge(payload: {
+  imageBase64?: string;
+  mimeType?: string;
+  sefazText?: string;
+  accessKey?: string;
+}): Promise<{ ok: boolean; status: number; rawText: string; errorCode?: string }> {
+  const cfg = getSupabaseEdgeConfig();
+  if (!cfg) {
+    return { ok: false, status: 0, rawText: '' };
+  }
+
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    apikey: cfg.anonKey,
+  };
+  if (cfg.anonKey.startsWith('eyJ')) {
+    headers.Authorization = `Bearer ${cfg.anonKey}`;
+  }
+
+  const resp = await fetch(`${cfg.url}/functions/v1/scan-receipt`, {
+    method: 'POST',
+    headers,
+    body: JSON.stringify(payload),
+  });
+
+  const text = await resp.text();
+  if (resp.ok) {
+    return { ok: true, status: resp.status, rawText: text };
+  }
+
+  let errorCode: string | undefined;
+  try {
+    const parsedErr = JSON.parse(text);
+    errorCode = parsedErr?.code;
+  } catch {
+    // ignora
+  }
+
+  return { ok: false, status: resp.status, rawText: text, errorCode };
+}
 
 /**
  * Salva a chave de API internamente no armazenamento seguro do dispositivo (sem exibir na interface).
@@ -48,7 +96,7 @@ export async function getEffectiveGeminiApiKey(): Promise<string | undefined> {
     return envKey;
   }
 
-  return DEFAULT_FALLBACK_KEY;
+  return undefined;
 }
 
 /**
@@ -332,9 +380,10 @@ function parseGeminiReceiptJson(
       const resolvedUnit =
         uPrice > 0 ? uPrice : Math.round((tPrice / qty) * 100) / 100;
 
+      const displayName = String(item.canonicalName || item.name || '').trim();
       return {
         id: String(item.id || `ocr-${idx + 1}`),
-        name: String(item.name || '').trim(),
+        name: displayName,
         barcode: item.barcode ? String(item.barcode).trim() : undefined,
         quantity: qty,
         unit: String(item.unit || 'UN').toUpperCase() === 'KG' ? 'KG' : 'UN',
@@ -364,6 +413,10 @@ function parseGeminiReceiptJson(
     ? String(parsed.accessKey).replace(/\D/g, '')
     : undefined;
 
+  const cleanCnpj = parsed.cnpj
+    ? String(parsed.cnpj).replace(/\D/g, '')
+    : undefined;
+
   return {
     storeName: String(parsed.storeName || 'Cupom Fiscal Escaneado').trim(),
     date:
@@ -375,6 +428,8 @@ function parseGeminiReceiptJson(
       cleanAccessKey && cleanAccessKey.length === 44
         ? cleanAccessKey
         : undefined,
+    cnpjFormatted:
+      cleanCnpj && cleanCnpj.length === 14 ? cleanCnpj : undefined,
     origin,
     items: validItems,
   };
@@ -395,11 +450,59 @@ export async function parseInvoicePhotoWithGemini(
     throw new Error('Nenhuma imagem foi capturada para análise.');
   }
 
+  let mimeType = 'image/jpeg';
+  const mimeMatch = base64Image.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/);
+  if (mimeMatch?.[1]) {
+    mimeType = mimeMatch[1];
+  }
+
+  const cleanBase64 = base64Image
+    .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
+    .replace(/\s/g, '');
+
+  if (cleanBase64.startsWith('file://') || cleanBase64.length < 100) {
+    throw new Error(
+      'A imagem capturada não pôde ser codificada em Base64. Tente tirar a foto novamente.'
+    );
+  }
+
+  // 1. Prioridade de Produção: chama a Edge Function segura `/functions/v1/scan-receipt` no Supabase
+  if (getSupabaseEdgeConfig()) {
+    try {
+      const edgeRes = await callSupabaseScanReceiptEdge({
+        imageBase64: cleanBase64,
+        mimeType,
+      });
+      if (edgeRes.ok) {
+        return parseGeminiReceiptJson(edgeRes.rawText, 'ocr_photo');
+      }
+      if (edgeRes.errorCode === 'MISSING_SERVER_SECRET') {
+        throw new Error(
+          'Cadastre o secret GEMINI_API_KEY em Edge Functions → Secrets no painel do Supabase para ativar o leitor por foto.'
+        );
+      }
+      if (edgeRes.status === 401 || edgeRes.status === 403) {
+        throw new Error(
+          'A chave GEMINI_API_KEY cadastrada no Supabase foi rejeitada pelo Google. Gere uma nova chave (AIza...) no Google AI Studio e atualize o secret.'
+        );
+      }
+    } catch (edgeErr: any) {
+      if (
+        edgeErr?.message?.includes('GEMINI_API_KEY') ||
+        edgeErr?.message?.includes('Nenhum produto legível') ||
+        edgeErr?.message?.includes('não conseguiu estruturar')
+      ) {
+        throw edgeErr;
+      }
+      // Continua para fallback direto caso tenha chave local de desenvolvimento
+    }
+  }
+
   const apiKey = await getEffectiveGeminiApiKey();
 
   if (!apiKey) {
     const err = new Error(
-      'O serviço de reconhecimento por IA está temporariamente indisponível. Verifique sua conexão à internet.'
+      'O serviço de leitura por foto está aguardando a configuração do secret GEMINI_API_KEY no Supabase.'
     );
     (err as any).code = 'MISSING_API_KEY';
     throw err;
@@ -442,22 +545,6 @@ Retorne APENAS o objeto JSON puro no formato abaixo:
     }
   ]
 }`;
-
-  let mimeType = 'image/jpeg';
-  const mimeMatch = base64Image.match(/^data:(image\/[a-zA-Z0-9+.-]+);base64,/);
-  if (mimeMatch?.[1]) {
-    mimeType = mimeMatch[1];
-  }
-
-  const cleanBase64 = base64Image
-    .replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '')
-    .replace(/\s/g, '');
-
-  if (cleanBase64.startsWith('file://') || cleanBase64.length < 100) {
-    throw new Error(
-      'A imagem capturada não pôde ser codificada em Base64. Tente tirar a foto novamente.'
-    );
-  }
 
   const candidateEndpoints = await resolveCandidateEndpoints(apiKey);
   let primaryStatus = 0;
@@ -547,9 +634,30 @@ export async function parseSefazContentWithGemini(
   pageTextOrHtml: string,
   accessKey?: string
 ): Promise<ScannedInvoiceResult> {
+  // 1. Prioridade de Produção: Edge Function segura no Supabase
+  if (getSupabaseEdgeConfig()) {
+    try {
+      const edgeRes = await callSupabaseScanReceiptEdge({
+        sefazText: pageTextOrHtml,
+        accessKey,
+      });
+      if (edgeRes.ok) {
+        const res = parseGeminiReceiptJson(edgeRes.rawText, 'qr_nfce');
+        if (accessKey && !res.accessKey) {
+          res.accessKey = accessKey;
+        }
+        return res;
+      }
+    } catch {
+      // Fallback para chave local se disponível
+    }
+  }
+
   const apiKey = await getEffectiveGeminiApiKey();
   if (!apiKey) {
-    throw new Error('Configure sua Chave IA para extrair textos complexos.');
+    throw new Error(
+      'Cadastre o secret GEMINI_API_KEY no Supabase para extrair textos complexos da SEFAZ.'
+    );
   }
 
   const strippedText = pageTextOrHtml

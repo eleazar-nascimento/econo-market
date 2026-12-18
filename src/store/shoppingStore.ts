@@ -631,6 +631,18 @@ export const useShoppingStore = create<ShoppingState>((set, get) => {
   const defaultPrevId = getPreviousYearMonthId(defaultCurrentId);
   const defaultCurrentMeta = getMonthMetadata(defaultCurrentId);
   const defaultPrevMeta = getMonthMetadata(defaultPrevId);
+  const emptyInitialMonth: MonthRecord = {
+    id: defaultCurrentId,
+    label: defaultCurrentMeta.label,
+    shortLabel: defaultCurrentMeta.shortLabel,
+    monthIndex: defaultCurrentMeta.monthIndex,
+    year: defaultCurrentMeta.year,
+    totalAmount: 0,
+    status: 'active',
+    itemsCount: 0,
+    savingsVsPrevious: 0,
+    categoriesBreakdown: [],
+  };
 
   return {
     selectedMonthId: defaultCurrentId,
@@ -640,22 +652,22 @@ export const useShoppingStore = create<ShoppingState>((set, get) => {
     setTargetScanMonthId: (id) => set({ targetScanMonthId: id }),
 
     comparisonMonthAId: defaultCurrentId,
-    comparisonMonthBId: defaultPrevId,
+    comparisonMonthBId: defaultCurrentId,
     setComparisonMonths: (monthA, monthB) =>
       set({ comparisonMonthAId: monthA, comparisonMonthBId: monthB }),
 
-    items: INITIAL_ITEMS,
+    items: [],
     activeMonth: defaultCurrentMeta.label,
     previousMonth: defaultPrevMeta.label,
-    previousMonthTotal: 312.40,
+    previousMonthTotal: 0,
 
     selectedPurchase: null,
     setSelectedPurchase: (purchase) => set({ selectedPurchase: purchase }),
 
-    isDemoData: true,
-    months: MONTHS_DATA,
-    purchases: PURCHASES_DATA,
-    trackedProducts: TRACKED_PRODUCTS_DATA,
+    isDemoData: false,
+    months: [emptyInitialMonth],
+    purchases: [],
+    trackedProducts: [],
     productAliases: [],
 
     registerProductAlias: ({

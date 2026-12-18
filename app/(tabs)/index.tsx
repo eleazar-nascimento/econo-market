@@ -590,7 +590,7 @@ export default function ShoppingListScreen() {
                     textAlign: 'center',
                   }}
                 >
-                  Base Limpa — Comece do Zero!
+                  Sua lista está pronta!
                 </Text>
                 <Text
                   style={{
@@ -602,8 +602,8 @@ export default function ShoppingListScreen() {
                     lineHeight: 19,
                   }}
                 >
-                  Sua lista está vazia para testes. Adicione seu primeiro produto
-                  manualmente ou escaneie uma nota fiscal.
+                  Adicione seu primeiro produto manualmente ou escaneie uma nota
+                  fiscal para começar a acompanhar seus preços.
                 </Text>
 
                 <View style={{ width: '100%', gap: 10, marginTop: 18 }}>
